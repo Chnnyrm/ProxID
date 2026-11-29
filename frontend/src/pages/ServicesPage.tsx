@@ -175,6 +175,7 @@ export function ServicesPage() {
 
           <button
             type="button"
+            data-tour="tour-offer-service"
             onClick={() => {
               if (!isSignedIn) {
                 window.dispatchEvent(
@@ -241,7 +242,7 @@ export function ServicesPage() {
       {/* 3. Search and Category Filter Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Category Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
+        <div data-tour="tour-category-filter" className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCategory('all')}

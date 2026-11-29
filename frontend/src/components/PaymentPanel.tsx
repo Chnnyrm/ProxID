@@ -38,7 +38,7 @@ export function PaymentPanel({
   const isSettled = receipt?.status === 'settled' || Boolean(effectiveTxHash)
 
   return (
-    <Card>
+    <Card data-tour="tour-job-payment">
       <CardHeader
         title="Payment"
         hint="x402 on Concordium. The buyer signs, the facilitator sponsors gas."

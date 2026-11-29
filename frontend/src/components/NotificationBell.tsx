@@ -58,6 +58,7 @@ export function NotificationBell() {
     <div className="relative">
       <button
         type="button"
+        data-tour="tour-notifications"
         onClick={() => setIsOpen(!isOpen)}
         aria-label="Notifications"
         className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink hover:bg-sunken hover:border-structural transition-colors shadow-xs"

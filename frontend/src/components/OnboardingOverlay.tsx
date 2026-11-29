@@ -92,15 +92,24 @@ export function OnboardingOverlay() {
     location.pathname.startsWith('/login') ||
     location.pathname.startsWith('/register')
 
+  const isDemoParam = new URLSearchParams(location.search).get('demo') === '1'
+
   // Auto-launch choice modal for first-time authenticated users on app routes
   useEffect(() => {
-    if (status === 'signed-in' && user && !user.onboarded && !isPublicOrForbidden && !isTourActive) {
+    if (
+      status === 'signed-in' &&
+      user &&
+      !user.onboarded &&
+      !isPublicOrForbidden &&
+      !isTourActive &&
+      !isDemoParam
+    ) {
       setOpen(true)
       setShowChoice(true)
       setStepIndex(0)
       setTourActive(true, 'quick')
     }
-  }, [status, user, isPublicOrForbidden, isTourActive, setTourActive])
+  }, [status, user, isPublicOrForbidden, isTourActive, isDemoParam, setTourActive])
 
   // Listen for manual trigger to replay tour
   useEffect(() => {
@@ -351,7 +360,7 @@ export function OnboardingOverlay() {
                     </span>
                   </div>
                   <p className="text-xs text-muted leading-relaxed">
-                    An 8-scene paper-craft cartoon demo following Amaka, Tunde &amp; proxidAI from leaking tap to on-chain settlement.
+                    Comprehensive 23-beat live demo navigating the real app, following Amaka, Tunde &amp; proxidAI from leaking tap to on-chain settlement.
                   </p>
                 </div>
                 <div className="flex items-center justify-between text-xs font-semibold text-accent-ink pt-2 border-t border-line">
