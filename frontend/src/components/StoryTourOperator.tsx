@@ -70,13 +70,16 @@ export function StoryTourOperator() {
   const currentStep: ScriptedStep | undefined =
     storyStep >= 0 && currentBeat.steps ? currentBeat.steps[storyStep] : undefined
 
-  // Check demo query parameter
+  // Check demo query parameter and auto-launch story tour
   useEffect(() => {
     const params = new URLSearchParams(location.search)
-    if (params.get('demo') === '1' && !isDemoMode) {
-      setDemoMode(true)
+    if (params.get('demo') === '1') {
+      if (!isDemoMode) setDemoMode(true)
+      if (status === 'signed-in' && tourType !== 'story') {
+        setTourActive(true, 'story')
+      }
     }
-  }, [location.search, isDemoMode, setDemoMode])
+  }, [location.search, isDemoMode, status, tourType, setDemoMode, setTourActive])
 
   // Security guard: Never run for signed-out visitors
   useEffect(() => {
@@ -316,6 +319,11 @@ export function StoryTourOperator() {
               <span className="font-mono text-[10px] text-muted uppercase">
                 {currentBeat.category === 'agent' ? 'Agent Capability' : 'Concordium Feature'}
               </span>
+              {isDemoMode && (
+                <span className="font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
+                  REC DEMO
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -519,6 +527,11 @@ export function StoryTourOperator() {
                 <span className="font-mono text-[10px] text-muted">
                   STEP {storyStep + 1}/{currentBeat.steps.length}
                 </span>
+                {isDemoMode && (
+                  <span className="font-mono text-[8px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1 py-0.5 bg-accent/10 font-bold">
+                    REC DEMO
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-1">
