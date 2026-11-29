@@ -281,6 +281,8 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="nav-messages"]',
         scrollIntoView: true,
         duration: 4000,
+        noteOnSkip:
+          'No active contract rooms on this fresh account. Rooms open once a job is booked.',
         narration: [
           'Direct messages and job room coordination happen in audited contract channels.',
           'Both parties communicate with mutual accountability.',
@@ -560,6 +562,8 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="nav-jobs"]',
         scrollIntoView: true,
         duration: 4000,
+        noteOnSkip:
+          'No escrow contracts active on this fresh account. Escrow is initiated upon hiring.',
         narration: [
           'Job rooms track escrow status and milestone approvals.',
           'Neither party can unilaterally withdraw funds once work is underway.',
@@ -614,6 +618,8 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-agent-identity"]',
         scrollIntoView: true,
         duration: 4500,
+        noteOnSkip:
+          'No prior settlement on this fresh account. Settlement occurs via x402 on Concordium testnet.',
         narration: [
           'Settled payments yield verifiable Concordium hashes, such as:',
           'd01bedd0f347f4d07b5a3954db122786e4019b372cf76494fb68bb394abd5d09',

@@ -219,6 +219,17 @@ export function StoryTourOperator() {
             }
           }
         })
+      } else if (waitEl && !targetEl && Date.now() - startTime > 1500) {
+        // Container exists, but target item is absent (e.g. fresh account with empty list)
+        clearInterval(pollInterval)
+        setIsWaitingForElement(false)
+        const note =
+          currentStep.noteOnSkip ||
+          `Target item not present on this account. Continuing tour.`
+        setSkippedNotice(note)
+        setTimeout(() => {
+          if (isMounted) handleNext()
+        }, 1500)
       } else if (Date.now() - startTime > 5000) {
         // Selector timed out after 5 seconds: skip step cleanly and log
         clearInterval(pollInterval)
@@ -226,11 +237,13 @@ export function StoryTourOperator() {
         console.warn(
           `[StoryTour] waitFor "${currentStep.waitFor}" not visible after 5s. Skipping step.`
         )
-        setSkippedNotice(`Data not available for ${currentBeat.title}. Skipping to next step.`)
-        // Auto-skip after brief pause
+        const note =
+          currentStep.noteOnSkip ||
+          `Data not available for ${currentBeat.title}. Skipping to next step.`
+        setSkippedNotice(note)
         setTimeout(() => {
           if (isMounted) handleNext()
-        }, 1200)
+        }, 1500)
       }
     }, 100)
 
