@@ -302,7 +302,7 @@ export function OnboardingOverlay() {
                     Welcome to ProxID
                   </h1>
                   <p className="text-xs text-muted">
-                    Concordium zero-knowledge proximity index for verified human local work.
+                    Verified human local work powered by Concordium.
                   </p>
                 </div>
               </div>

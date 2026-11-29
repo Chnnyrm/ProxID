@@ -96,12 +96,8 @@ export function App() {
       {!isLanding && !isAgent && (
         <footer className="border-t border-line px-4 py-6 lg:pl-28 mb-16 lg:mb-0">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 text-xs text-muted">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
-              PROXID // CONCORDIUM ZERO-KNOWLEDGE PROXIMITY INDEX
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
-              ATTESTED NODES ONLY // NO SPECULATIVE ASSETS
-            </span>
+            <span>ProxID. Local work, verified people.</span>
+            <span>Verified by Concordium.</span>
           </div>
         </footer>
       )}
