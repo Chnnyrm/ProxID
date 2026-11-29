@@ -46,6 +46,23 @@ import { useApproveVerification, useMyVerification, useRequestVerification } fro
 import { money, statusLabel, timeAgo } from '@/lib/format'
 import { useLightboxStore } from '@/store/lightboxStore'
 
+export const CONCORDIUM_WALLET_URLS = {
+  androidPlayStore: 'https://play.google.com/store/apps/details?id=com.pioneeringtechventures.wallet',
+  iosAppStore: 'https://apps.apple.com/us/app/concordium-wallet/id1593386457',
+  webWallet: 'https://www.concordium.com/wallet',
+}
+
+export function buildAndroidIntentUrl(nonce: string, boundDomain?: string): string {
+  const domainParam = boundDomain ? `&domain=${encodeURIComponent(boundDomain)}` : ''
+  const fallbackUrl = encodeURIComponent(CONCORDIUM_WALLET_URLS.androidPlayStore)
+  return `intent://verify?nonce=${encodeURIComponent(nonce)}${domainParam}#Intent;scheme=concordiumwallet;package=com.pioneeringtechventures.wallet;S.browser_fallback_url=${fallbackUrl};end`
+}
+
+export function buildIosDeepLinkUrl(nonce: string, boundDomain?: string): string {
+  const domainParam = boundDomain ? `&domain=${encodeURIComponent(boundDomain)}` : ''
+  return `concordiumwallet://verify?nonce=${encodeURIComponent(nonce)}${domainParam}`
+}
+
 export function getActiveVerificationNonce(
   requestData?: { nonce?: string } | null,
   verificationData?: { nonce?: string } | null,
@@ -132,9 +149,13 @@ export function ProfilePage() {
         // Fallback if QR generation fails
       }
 
-      // If on mobile, attempt direct deep link into Concordium ID App
+      // On mobile, automatically open the wallet app immediately on tap (one action, not two)
       if (isMobile) {
-        window.location.href = `concordiumwallet://verify?nonce=${req.nonce}`
+        if (isAndroid) {
+          window.location.href = buildAndroidIntentUrl(req.nonce, req.bound_domain)
+        } else {
+          window.location.href = buildIosDeepLinkUrl(req.nonce, req.bound_domain)
+        }
       }
     } catch (err: unknown) {
       setUiStateOverride(null)
@@ -692,7 +713,7 @@ export function ProfilePage() {
                 ) : null}
               </div>
 
-              {/* Desktop QR Display */}
+              {/* Desktop QR Display (hidden entirely on mobile) */}
               {!isMobile ? (
                 <div className="flex flex-col sm:flex-row items-center gap-4">
                   {qrCodeDataUrl ? (
@@ -732,17 +753,27 @@ export function ProfilePage() {
                   </div>
                 </div>
               ) : (
-                /* Mobile App Prompt with detected store links */
+                /* Mobile App Prompt - auto-opened on tap, with direct store links */
                 <div className="space-y-3">
-                  <p className="text-sm font-semibold text-ink">Concordium ID App Required</p>
+                  <p className="text-sm font-semibold text-ink">Concordium ID App</p>
                   <p className="text-xs text-muted leading-relaxed">
-                    Approve the verification challenge in your Concordium ID app, or install the app below:
+                    Opening Concordium ID wallet... If the app did not open automatically, tap below or install it:
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {activeNonce ? (
                       <a
-                        href={`concordiumwallet://verify?nonce=${activeNonce}`}
-                        className="rounded-lg border border-structural bg-ink px-4 py-2 text-xs font-semibold text-page shadow-xs hover:opacity-90"
+                        href={
+                          isAndroid
+                            ? buildAndroidIntentUrl(
+                                activeNonce,
+                                (request.data ?? verification.data)?.bound_domain,
+                              )
+                            : buildIosDeepLinkUrl(
+                                activeNonce,
+                                (request.data ?? verification.data)?.bound_domain,
+                              )
+                        }
+                        className="rounded-lg border border-structural bg-ink px-4 py-2 text-xs font-semibold text-page shadow-xs hover:opacity-90 inline-flex items-center gap-1.5"
                       >
                         Open in Concordium ID App
                       </a>
@@ -753,7 +784,7 @@ export function ProfilePage() {
                         href="https://apps.apple.com/app/concordium-id/id1552826188"
                         target="_blank"
                         rel="noreferrer"
-                        className="rounded-lg border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:bg-sunken shadow-xs"
+                        className="rounded-lg border border-structural bg-accent px-4 py-2 text-xs font-semibold text-accent-ink hover:opacity-90 shadow-xs"
                       >
                         Download on App Store
                       </a>
@@ -796,7 +827,9 @@ export function ProfilePage() {
 
               <div className="flex justify-between items-center gap-2 pt-2 border-t border-line text-[11px]">
                 <span className="text-muted">Bound domain</span>
-                <span className="font-mono text-ink font-semibold">{request.data.bound_domain}</span>
+                <span className="font-mono text-ink font-semibold">
+                  {(request.data ?? verification.data)?.bound_domain || (typeof window !== 'undefined' ? window.location.host : 'localhost')}
+                </span>
               </div>
             </div>
           ) : null}
