@@ -38,6 +38,7 @@ export interface User {
   bio: string | null
   neighbourhood: string | null
   concordium_verified: boolean
+  concordium_address?: string | null
   cis8004_agent_id: string | null
   onboarded?: boolean
   is_demo: boolean
@@ -52,6 +53,7 @@ export interface PublicProfile {
   bio: string | null
   neighbourhood: string | null
   concordium_verified: boolean
+  concordium_address?: string | null
   completed_jobs: number
   vouches_count: number
   average_rating: number | null

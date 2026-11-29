@@ -60,6 +60,8 @@ class User(Base, UuidPrimaryKeyMixin, TimestampMixin, DemoMarkMixin):
 
     # -- Concordium ----------------------------------------------------------
     concordium_account_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Optional and lazy Concordium address for receiving payments
+    concordium_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # True only after a zero-knowledge proof reference has been stored below.
     concordium_verified: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"

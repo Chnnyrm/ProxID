@@ -173,6 +173,7 @@ export function ProfilePage() {
   const [editBio, setEditBio] = useState('')
   const [editNeighbourhood, setEditNeighbourhood] = useState('')
   const [editAvatarUrl, setEditAvatarUrl] = useState('')
+  const [editConcordiumAddress, setEditConcordiumAddress] = useState('')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const startEdit = () => {
@@ -182,6 +183,7 @@ export function ProfilePage() {
     setEditBio(user.bio || '')
     setEditNeighbourhood(user.neighbourhood || '')
     setEditAvatarUrl(user.avatar_url || '')
+    setEditConcordiumAddress(user.concordium_address || '')
     setUploadedPublicId(null)
     setSaveError(null)
     setIsEditing(true)
@@ -241,6 +243,7 @@ export function ProfilePage() {
         bio: editBio.trim() || null,
         neighbourhood: editNeighbourhood.trim() || null,
         avatar_url: editAvatarUrl.trim() || null,
+        concordium_address: editConcordiumAddress.trim() || null,
       })
       setIsEditing(false)
     } catch {
@@ -346,6 +349,12 @@ export function ProfilePage() {
                       : ''}
                   </p>
                   {user.bio ? <p className="mt-2 text-sm text-ink max-w-lg">{user.bio}</p> : null}
+                  {user.concordium_address && (
+                    <p className="mt-1.5 flex items-center gap-1.5 text-xs font-mono text-muted">
+                      <span className="font-semibold text-ink">Payout address:</span>
+                      <span className="truncate max-w-xs">{user.concordium_address}</span>
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -489,6 +498,14 @@ export function ProfilePage() {
                 value={editBio}
                 onChange={(e) => setEditBio(e.target.value)}
                 placeholder="Tell clients or providers about your trades, skills, and background..."
+              />
+
+              <TextField
+                label="Concordium Payout Address (optional)"
+                value={editConcordiumAddress}
+                onChange={(e) => setEditConcordiumAddress(e.target.value)}
+                placeholder="4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy"
+                hint="Your Concordium testnet account for receiving payments. Optional, asked when offering services or receiving payouts."
               />
 
               <div className="flex justify-end gap-2 pt-2 border-t border-line">

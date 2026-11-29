@@ -65,6 +65,7 @@ class UserUpdate(TrimmedText):
     longitude: float | None = Field(default=None, ge=-180, le=180)
     neighbourhood: str | None = Field(default=None, max_length=120)
     onboarded: bool | None = Field(default=None)
+    concordium_address: str | None = Field(default=None, max_length=64)
 
 
 class SessionOut(OutputModel):
@@ -92,6 +93,7 @@ class UserOut(OutputModel):
     bio: str | None = None
     neighbourhood: str | None = None
     concordium_verified: bool
+    concordium_address: str | None = None
     cis8004_agent_id: str | None = None
     onboarded: bool = False
     is_demo: bool
@@ -108,6 +110,7 @@ class PublicProfileOut(OutputModel):
     bio: str | None = None
     neighbourhood: str | None = None
     concordium_verified: bool = False
+    concordium_address: str | None = None
     completed_jobs: int = 0
     vouches_count: int = 0
     average_rating: float | None = None
