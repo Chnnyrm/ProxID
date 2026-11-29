@@ -46,6 +46,13 @@ import { useApproveVerification, useMyVerification, useRequestVerification } fro
 import { money, statusLabel, timeAgo } from '@/lib/format'
 import { useLightboxStore } from '@/store/lightboxStore'
 
+export function getActiveVerificationNonce(
+  requestData?: { nonce?: string } | null,
+  verificationData?: { nonce?: string } | null,
+): string | null {
+  return requestData?.nonce ?? verificationData?.nonce ?? null
+}
+
 export function ProfilePage() {
   const { user, isSignedIn, isLoading, logout, updateProfile, uploadAvatar } = useAuth()
   const verification = useMyVerification(isSignedIn)
@@ -74,6 +81,8 @@ export function ProfilePage() {
   const isIOS = /iPad|iPhone|iPod/.test(userAgent)
   const isAndroid = /Android/.test(userAgent)
   const isMobile = isIOS || isAndroid
+
+  const activeNonce = getActiveVerificationNonce(request.data, verification.data)
 
   // Strict verification state machine:
   // not started | opening | awaiting wallet | proof received | verified | refused | cancelled | expired
@@ -571,6 +580,19 @@ export function ProfilePage() {
             </ul>
           </div>
 
+          {/* Query status handling */}
+          {verification.isLoading && (
+            <div className="rounded-xl border border-line bg-surface p-3 text-xs text-muted flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-accent animate-pulse" />
+              <span>Checking verification status...</span>
+            </div>
+          )}
+          {verification.isError && (
+            <div className="rounded-xl border border-line bg-negative/10 p-3 text-xs text-negative">
+              <span>Could not load verification status. Retry or refresh the page.</span>
+            </div>
+          )}
+
           {/* Purpose Selector */}
           {verificationState !== 'verified' && (
             <div className="flex flex-wrap items-center gap-2">
@@ -662,10 +684,12 @@ export function ProfilePage() {
             <div className="rounded-xl border border-line bg-surface p-4 text-xs space-y-4 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
                 <div className="flex items-center gap-1.5">
-                  <Badge tone="quiet">{(request.data ?? verification.data)?.purpose}</Badge>
-                  <Badge tone="neutral">{(request.data ?? verification.data)?.status}</Badge>
+                  <Badge tone="quiet">{(request.data ?? verification.data)?.purpose || 'identity'}</Badge>
+                  <Badge tone="neutral">{(request.data ?? verification.data)?.status || 'pending'}</Badge>
                 </div>
-                <span className="text-muted font-mono">nonce: {(request.data ?? verification.data)?.nonce.slice(0, 8)}...</span>
+                {activeNonce ? (
+                  <span className="text-muted font-mono">nonce: {activeNonce.slice(0, 8)}...</span>
+                ) : null}
               </div>
 
               {/* Desktop QR Display */}
@@ -715,12 +739,14 @@ export function ProfilePage() {
                     Approve the verification challenge in your Concordium ID app, or install the app below:
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <a
-                      href={`concordiumwallet://verify?nonce=${request.data.nonce}`}
-                      className="rounded-lg border border-structural bg-ink px-4 py-2 text-xs font-semibold text-page shadow-xs hover:opacity-90"
-                    >
-                      Open in Concordium ID App
-                    </a>
+                    {activeNonce ? (
+                      <a
+                        href={`concordiumwallet://verify?nonce=${activeNonce}`}
+                        className="rounded-lg border border-structural bg-ink px-4 py-2 text-xs font-semibold text-page shadow-xs hover:opacity-90"
+                      >
+                        Open in Concordium ID App
+                      </a>
+                    ) : null}
 
                     {isIOS && (
                       <a
