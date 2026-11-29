@@ -74,10 +74,10 @@ export function ProfileToursCard() {
             <div>
               <div className="flex items-center gap-1.5 font-bold text-xs font-display uppercase tracking-wider text-ink mb-1">
                 <BookOpen size={14} className="text-ink" />
-                <span>Story Demo</span>
+                <span>Story Demo (Live In-App)</span>
               </div>
               <p className="text-xs text-muted leading-relaxed">
-                8-scene comic walkthrough explaining cryptographic identity anchors, zero-knowledge proofs, micro-escrow, and spending limits.
+                Comprehensive 23-beat live walkthrough operating the real app, spotlighting all 12 agent capabilities and 11 Concordium features.
               </p>
             </div>
 
@@ -88,7 +88,7 @@ export function ProfileToursCard() {
               className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-structural bg-ink px-3 py-2 text-xs font-mono font-bold text-page hover:opacity-90 transition-opacity shadow-xs active:translate-y-px"
             >
               <Sparkles size={12} />
-              <span>Restart Story Demo</span>
+              <span>Launch Live Story Demo</span>
             </button>
           </div>
         </div>

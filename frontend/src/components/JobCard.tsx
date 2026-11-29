@@ -79,6 +79,7 @@ export function JobCard({ job }: { job: Job }) {
       <Link
         to={`/jobs/${job.id}`}
         data-testid="job-card"
+        data-tour="tour-job-card"
         onMouseEnter={() => prefetchJob(job.id)}
         onFocus={() => prefetchJob(job.id)}
         className="group animate-fade-rise rounded-2xl border border-line bg-surface p-4 shadow-xs transition-all duration-200 hover:-translate-y-1 hover:shadow-md hover:border-structural flex flex-col justify-between gap-3 text-left"

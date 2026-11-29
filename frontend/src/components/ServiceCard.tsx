@@ -45,6 +45,7 @@ export function ServiceCard({
     <Link
       to={`/services/${service.id}`}
       data-testid="service-card"
+      data-tour="tour-service-card"
       onMouseEnter={() => prefetchService(service.id)}
       onFocus={() => prefetchService(service.id)}
       className="group rounded-2xl border border-line bg-surface overflow-hidden shadow-xs flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 hover:shadow-md hover:border-structural cursor-pointer text-left"

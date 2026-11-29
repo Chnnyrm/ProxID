@@ -509,7 +509,7 @@ export function ProfilePage() {
       <ProfileActionPanel />
 
       {/* Concordium Zero-Knowledge Verification Section */}
-      <Card>
+      <Card data-tour="tour-verification-card">
         <div className="p-4 sm:p-6 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-xl sm:text-2xl uppercase tracking-tight text-ink leading-tight flex items-center gap-2">

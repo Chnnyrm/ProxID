@@ -431,7 +431,10 @@ export function AgentPage() {
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] max-w-4xl mx-auto w-full relative">
       {/* 1. Header: proxidAI identity and verification mark only */}
-      <header className="py-2.5 px-3 sm:px-4 border-b border-line shrink-0 flex items-center justify-between gap-3 bg-surface/90 backdrop-blur-xs">
+      <header
+        data-tour="tour-agent-identity"
+        className="py-2.5 px-3 sm:px-4 border-b border-line shrink-0 flex items-center justify-between gap-3 bg-surface/90 backdrop-blur-xs"
+      >
         <div className="flex items-center gap-3">
           <div className="relative">
             <img
@@ -804,6 +807,7 @@ export function AgentPage() {
             <div className="relative flex-1">
               <input
                 type="text"
+                data-tour="tour-agent-input"
                 value={inputCommand}
                 onChange={(e) => setInputCommand(e.target.value)}
                 placeholder={isListening ? (speechInterim || 'Listening to your voice...') : 'Ask proxidAI to find, hire or check anything...'}
@@ -819,6 +823,7 @@ export function AgentPage() {
             {/* Send Button on Right */}
             <button
               type="submit"
+              data-tour="tour-agent-submit"
               disabled={!inputCommand.trim() || runAgent.isPending || isListening}
               className="h-12 min-w-[50px] px-4 rounded-xl border border-structural bg-ink text-surface flex items-center justify-center font-bold hover:opacity-90 active:scale-95 transition-all disabled:opacity-40 shadow-xs"
               title="Send command"
