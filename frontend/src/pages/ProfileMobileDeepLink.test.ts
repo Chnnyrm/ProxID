@@ -7,11 +7,23 @@ import { describe, expect, it } from 'vitest'
 import {
   buildAndroidIntentUrl,
   buildIosDeepLinkUrl,
+  CONCORDIUM_WALLET_URLS,
 } from './ProfilePage'
 
-describe('Profile Mobile Deep Linking', () => {
+describe('Profile Mobile Deep Linking & Store URLs', () => {
   const nonce = 'test-nonce-12345678'
   const domain = 'proxid-psi.vercel.app'
+
+  it('provides verified official Concordium store URLs', () => {
+    expect(CONCORDIUM_WALLET_URLS.androidPlayStore).toBe(
+      'https://play.google.com/store/apps/details?id=com.pioneeringtechventures.wallet',
+    )
+    expect(CONCORDIUM_WALLET_URLS.iosAppStore).toBe(
+      'https://apps.apple.com/us/app/concordium-wallet/id1593386457',
+    )
+    expect(CONCORDIUM_WALLET_URLS.androidPlayStore).not.toContain('software.concordium.mobilewallet')
+    expect(CONCORDIUM_WALLET_URLS.iosAppStore).not.toContain('1552826188')
+  })
 
   it('generates standard Android intent URL with package and browser fallback', () => {
     const url = buildAndroidIntentUrl(nonce, domain)

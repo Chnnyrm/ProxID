@@ -733,7 +733,7 @@ export function ProfilePage() {
                     <div className="pt-1 flex flex-wrap gap-2 text-[11px]">
                       <span>Need the app?</span>
                       <a
-                        href="https://apps.apple.com/app/concordium-id/id1552826188"
+                        href={CONCORDIUM_WALLET_URLS.iosAppStore}
                         target="_blank"
                         rel="noreferrer"
                         className="text-ink font-semibold underline hover:text-accent"
@@ -742,7 +742,7 @@ export function ProfilePage() {
                       </a>
                       <span>or</span>
                       <a
-                        href="https://play.google.com/store/apps/details?id=software.concordium.mobilewallet"
+                        href={CONCORDIUM_WALLET_URLS.androidPlayStore}
                         target="_blank"
                         rel="noreferrer"
                         className="text-ink font-semibold underline hover:text-accent"
@@ -781,7 +781,7 @@ export function ProfilePage() {
 
                     {isIOS && (
                       <a
-                        href="https://apps.apple.com/app/concordium-id/id1552826188"
+                        href={CONCORDIUM_WALLET_URLS.iosAppStore}
                         target="_blank"
                         rel="noreferrer"
                         className="rounded-lg border border-structural bg-accent px-4 py-2 text-xs font-semibold text-accent-ink hover:opacity-90 shadow-xs"
@@ -792,7 +792,7 @@ export function ProfilePage() {
 
                     {isAndroid && (
                       <a
-                        href="https://play.google.com/store/apps/details?id=software.concordium.mobilewallet"
+                        href={CONCORDIUM_WALLET_URLS.androidPlayStore}
                         target="_blank"
                         rel="noreferrer"
                         className="rounded-lg border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:bg-sunken shadow-xs"
@@ -804,7 +804,7 @@ export function ProfilePage() {
                     {!isIOS && !isAndroid && (
                       <>
                         <a
-                          href="https://apps.apple.com/app/concordium-id/id1552826188"
+                          href={CONCORDIUM_WALLET_URLS.iosAppStore}
                           target="_blank"
                           rel="noreferrer"
                           className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:bg-sunken"
@@ -812,7 +812,7 @@ export function ProfilePage() {
                           App Store (iOS)
                         </a>
                         <a
-                          href="https://play.google.com/store/apps/details?id=software.concordium.mobilewallet"
+                          href={CONCORDIUM_WALLET_URLS.androidPlayStore}
                           target="_blank"
                           rel="noreferrer"
                           className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:bg-sunken"
