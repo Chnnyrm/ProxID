@@ -47,9 +47,8 @@ def test_concordium_bound_domain_config() -> None:
         CONCORDIUM_BOUND_DOMAIN="proxid-psi.vercel.app",
     )
     assert settings.CONCORDIUM_BOUND_DOMAIN == "proxid-psi.vercel.app"
-    # Backwards compatibility alias
-    assert settings.VERIOX_BOUND_DOMAIN == "proxid-psi.vercel.app"
     assert settings.concordium_configured is True
+    assert settings.concordium_identity_configured is True
 
 
 def test_identity_adapter_selection() -> None:

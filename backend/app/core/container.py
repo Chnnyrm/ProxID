@@ -168,7 +168,7 @@ def build_container(settings: Settings) -> Container:
             "environment": settings.APP_ENV,
             "concordium_configured": settings.concordium_configured,
             "x402_configured": x402.is_configured,
-            "veriox_configured": identity_adapter.is_configured,
+            "concordium_identity_configured": identity_adapter.is_configured,
             "agent_registry_address": settings.CONCORDIUM_AGENT_REGISTRY_ADDRESS,
             "concordium_live_flag": settings.FEATURE_CONCORDIUM_LIVE,
             "x402_flag": settings.FEATURE_X402_PAYMENTS,

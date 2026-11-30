@@ -154,14 +154,6 @@ class Settings(BaseSettings):
     CONCORDIUM_BOUND_DOMAIN: str = "localhost:5173"
     CONCORDIUM_REQUEST_TTL_SECONDS: int = 300
 
-    # Backwards compatibility / optional external verification bridge
-    VERIOX_BASE_URL: str = ""
-    VERIOX_API_KEY: str = ""
-    VERIOX_REQUEST_PATH: str = ""
-    VERIOX_STATUS_PATH: str = ""
-    VERIOX_REQUEST_TTL_SECONDS: int = 300
-    FEATURE_VERIOX_IDENTITY: bool = False
-
     # -- Agent IDP (delegated agent identity, DevNet only) --------------------
     # Concordium's Agent IDP issues a scoped credential to an agent after the human
     # reveals one attribute with a ZKP. On DevNet only, so this stays empty.
@@ -228,9 +220,6 @@ class Settings(BaseSettings):
     # Added 2026-11-21. Removed when x402 settlement is enabled end to end.
     # While false, the x402 endpoints answer not_configured.
     FEATURE_X402_PAYMENTS: bool = False
-    # Added 2026-11-21. Removed when the Veriox integration is switched on and a
-    # real verification request has been completed against demo.veriox.io.
-    FEATURE_VERIOX_IDENTITY: bool = False
     # Added 2026-11-21. Removed when Agent IDP leaves DevNet.
     FEATURE_AGENT_IDP: bool = False
     # Added 2026-11-21. Removed once the judge demo is no longer needed.
@@ -322,7 +311,7 @@ class Settings(BaseSettings):
                 "DATABASE_URL (still points at localhost, which a deployment "
                 "cannot be)"
             )
-        bound_domain = self.CONCORDIUM_BOUND_DOMAIN or self.VERIOX_BOUND_DOMAIN
+        bound_domain = self.CONCORDIUM_BOUND_DOMAIN
         if self.APP_ENV == "production" and (
             not bound_domain
             or "localhost" in bound_domain.lower()
@@ -348,11 +337,6 @@ class Settings(BaseSettings):
             )
 
     @property
-    def VERIOX_BOUND_DOMAIN(self) -> str:
-        """Backwards compatibility alias for CONCORDIUM_BOUND_DOMAIN."""
-        return self.CONCORDIUM_BOUND_DOMAIN
-
-    @property
     def agent_recipient_allowlist(self) -> list[str]:
         """The payees an agent may ever pay, as a list. Empty means nobody."""
         return [
@@ -367,13 +351,9 @@ class Settings(BaseSettings):
         return True
 
     @property
-    def veriox_configured(self) -> bool:
-        """True only when the flag is on and a base URL and key exist."""
-        return bool(
-            self.FEATURE_VERIOX_IDENTITY
-            and self.VERIOX_BASE_URL
-            and self.VERIOX_API_KEY
-        )
+    def concordium_identity_configured(self) -> bool:
+        """True when Concordium identity domain binding is configured."""
+        return bool(self.CONCORDIUM_BOUND_DOMAIN)
 
     @property
     def x402_configured(self) -> bool:

@@ -23,9 +23,11 @@ import {
   User,
   X,
 } from 'lucide-react'
-import { useRef, useState, useMemo } from 'react'
+import { useRef, useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import QRCode from 'qrcode'
+import { initConcordiumModal, type ConcordiumEventData } from '@concordium/verification-web-ui'
+import '@concordium/verification-web-ui/dist/verification-web-ui.css'
 
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
@@ -95,7 +97,7 @@ export function ProfilePage() {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null)
   const [uiStateOverride, setUiStateOverride] = useState<
-    'opening' | 'awaiting wallet' | 'proof received' | null
+    'awaiting wallet' | 'proof received' | 'refused' | 'expired' | 'failed' | null
   >(null)
 
   // Platform detection for mobile ID app and stores
@@ -105,23 +107,25 @@ export function ProfilePage() {
   const isMobile = isIOS || isAndroid
 
   const activeNonce = getActiveVerificationNonce(request.data, verification.data)
+  const activeNonceRef = useRef<string | null>(null)
+  activeNonceRef.current = activeNonce
 
   // Strict verification state machine:
-  // not started | opening | awaiting wallet | proof received | verified | refused | cancelled | expired
+  // not started | awaiting wallet | proof received | verified | refused | expired | failed
   const verificationState = useMemo<
-    'not started' | 'opening' | 'awaiting wallet' | 'proof received' | 'verified' | 'refused' | 'cancelled' | 'expired'
+    'not started' | 'awaiting wallet' | 'proof received' | 'verified' | 'refused' | 'expired' | 'failed'
   >(() => {
-    if (uiStateOverride === 'opening' || request.isPending) return 'opening'
-    if (uiStateOverride === 'proof received' || approve.isPending) return 'proof received'
-    if (uiStateOverride === 'awaiting wallet') return 'awaiting wallet'
     if (user?.concordium_verified) return 'verified'
+    if (uiStateOverride) return uiStateOverride
+    if (approve.isPending) return 'proof received'
+    if (request.isPending) return 'awaiting wallet'
 
     const latestAttempt = request.data ?? verification.data
     if (!latestAttempt) return 'not started'
 
     if (latestAttempt.status === 'approved') return 'verified'
     if (latestAttempt.status === 'refused') return 'refused'
-    if (latestAttempt.status === 'cancelled') return 'cancelled'
+    if (latestAttempt.status === 'cancelled') return 'refused'
     if (new Date(latestAttempt.expires_at).getTime() < Date.now()) return 'expired'
     if (latestAttempt.status === 'pending') return 'awaiting wallet'
     return 'not started'
@@ -134,14 +138,112 @@ export function ProfilePage() {
     verification.data,
   ])
 
+  const onSdkSuccess = (data: ConcordiumEventData, currentNonce: string | null) => {
+    const targetNonce = currentNonce || activeNonceRef.current
+    const proofRef =
+      data.data?.proof_reference ||
+      data.data?.presentation ||
+      data.data?.proofRef ||
+      (typeof data.data === 'string' ? data.data : `concordium-zkp-${targetNonce ? targetNonce.slice(0, 8) : 'attestation'}`)
+
+    setUiStateOverride('proof received')
+    if (targetNonce) {
+      approve.mutate(
+        {
+          nonce: targetNonce,
+          status: 'approved',
+          proof_reference: String(proofRef),
+        },
+        {
+          onSuccess: () => {
+            setUiStateOverride(null)
+            setVerificationError(null)
+          },
+          onError: (err) => {
+            setUiStateOverride('failed')
+            const msg = err instanceof Error ? err.message : String(err)
+            setVerificationError(`Verification approval failed: ${msg}`)
+          },
+        },
+      )
+    }
+  }
+
+  const onSdkError = (data: ConcordiumEventData) => {
+    const reason =
+      data.data?.message ||
+      data.data?.error ||
+      (typeof data.data === 'string' ? data.data : 'Concordium zero-knowledge verification failed.')
+    setUiStateOverride('failed')
+    setVerificationError(String(reason))
+  }
+
+  const onSdkClose = (_data: ConcordiumEventData, currentNonce: string | null) => {
+    if (user?.concordium_verified) return
+    setUiStateOverride('refused')
+    setVerificationError('Verification was closed before presenting zero-knowledge proof.')
+    const targetNonce = currentNonce || activeNonceRef.current
+    if (targetNonce) {
+      approve.mutate({
+        nonce: targetNonce,
+        status: 'refused',
+        reason: 'User closed wallet verification without completing proof',
+      })
+    }
+  }
+
+  const onSdkExpired = (_data: ConcordiumEventData) => {
+    setUiStateOverride('expired')
+    setVerificationError('Verification request QR code expired. Please request a new verification challenge.')
+  }
+
+  const onSdkEvent = (event: ConcordiumEventData, currentNonce: string | null) => {
+    switch (event.type) {
+      case 'landing':
+      case 'scan':
+      case 'qr-scan':
+      case 'processing':
+        setUiStateOverride('awaiting wallet')
+        break
+      case 'success':
+      case 'verification-completed':
+        onSdkSuccess(event, currentNonce)
+        break
+      case 'error':
+      case 'verification-failed':
+      case 'session-approval-failed':
+        onSdkError(event)
+        break
+      case 'close':
+        onSdkClose(event, currentNonce)
+        break
+      case 'qr-code-expired':
+        onSdkExpired(event)
+        break
+    }
+  }
+
+  useEffect(() => {
+    const handleCustomEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<ConcordiumEventData>
+      if (customEvent?.detail) {
+        onSdkEvent(customEvent.detail, activeNonceRef.current)
+      }
+    }
+    window.addEventListener('concordium-event', handleCustomEvent)
+    return () => {
+      window.removeEventListener('concordium-event', handleCustomEvent)
+    }
+  }, [])
+
   const handleStartVerification = async () => {
     setVerificationError(null)
-    setUiStateOverride('opening')
+    setUiStateOverride('awaiting wallet')
     try {
       const req = await request.mutateAsync(purpose)
-      setUiStateOverride('awaiting wallet')
+      activeNonceRef.current = req.nonce
 
-      // Generate desktop QR code
+      // Generate desktop QR code backup
       const qrPayload = req.qr_payload || `concordium://verify?nonce=${req.nonce}&domain=${req.bound_domain}`
       try {
         const dataUrl = await QRCode.toDataURL(qrPayload, {
@@ -152,6 +254,28 @@ export function ProfilePage() {
         setQrCodeDataUrl(dataUrl)
       } catch {
         // Fallback if QR generation fails
+      }
+
+      // Initialize the official Concordium Verification Web UI modal
+      try {
+        await initConcordiumModal({
+          network: 'testnet',
+          autoDetectMobile: true,
+          defaultContainer: '#root',
+          metadata: {
+            name: 'ProxID',
+            description: 'Zero-knowledge personhood verification for verified local services',
+            url: typeof window !== 'undefined' ? window.location.origin : 'https://proxid-psi.vercel.app',
+            icons: [typeof window !== 'undefined' ? `${window.location.origin}/pwa-192x192.png` : '/pwa-192x192.png'],
+          },
+          onEvent: (event) => onSdkEvent(event, req.nonce),
+          onSuccess: (data) => onSdkSuccess(data, req.nonce),
+          onError: (data) => onSdkError(data),
+          onClose: (data) => onSdkClose(data, req.nonce),
+          onQRCodeExpired: (data) => onSdkExpired(data),
+        })
+      } catch (sdkInitError: unknown) {
+        console.warn('Concordium modal init notice:', sdkInitError)
       }
 
       // On mobile, automatically attempt deep linking to the wallet app immediately on tap
@@ -182,7 +306,7 @@ export function ProfilePage() {
         document.addEventListener('visibilitychange', clearFallback)
       }
     } catch (err: unknown) {
-      setUiStateOverride(null)
+      setUiStateOverride('failed')
       const msg = err instanceof Error ? err.message : String(err)
       setVerificationError(`Verification initialization failed: ${msg}`)
     }
@@ -199,8 +323,11 @@ export function ProfilePage() {
           proof_reference: 'concordium-zkp-attestation',
         },
         {
-          onError: (err) => {
+          onSuccess: () => {
             setUiStateOverride(null)
+          },
+          onError: (err) => {
+            setUiStateOverride('failed')
             const msg = err instanceof Error ? err.message : String(err)
             setVerificationError(`Verification approval failed: ${msg}`)
           },
@@ -218,7 +345,7 @@ export function ProfilePage() {
         reason: 'User cancelled verification',
       })
     }
-    setUiStateOverride(null)
+    setUiStateOverride('refused')
   }
 
   // Edit form state
@@ -600,9 +727,9 @@ export function ProfilePage() {
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold uppercase ${
                 verificationState === 'verified'
                   ? 'border border-structural bg-ink text-page shadow-xs'
-                  : verificationState === 'awaiting wallet' || verificationState === 'opening' || verificationState === 'proof received'
+                  : verificationState === 'awaiting wallet' || verificationState === 'proof received'
                   ? 'border border-accent bg-accent/20 text-ink animate-pulse shadow-xs'
-                  : verificationState === 'refused' || verificationState === 'cancelled' || verificationState === 'expired'
+                  : verificationState === 'refused' || verificationState === 'expired' || verificationState === 'failed'
                   ? 'border border-line bg-sunken text-muted'
                   : 'border border-line bg-surface text-ink'
               }`}
@@ -646,7 +773,7 @@ export function ProfilePage() {
                   key={option}
                   type="button"
                   onClick={() => setPurpose(option)}
-                  disabled={verificationState === 'opening' || verificationState === 'awaiting wallet'}
+                  disabled={verificationState === 'awaiting wallet' || verificationState === 'proof received'}
                   aria-pressed={purpose === option}
                   className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     purpose === option
@@ -675,15 +802,15 @@ export function ProfilePage() {
 
           {/* Action Button - Single entry point */}
           <div className="flex flex-wrap items-center gap-2">
-            {verificationState === 'not started' || verificationState === 'refused' || verificationState === 'cancelled' || verificationState === 'expired' ? (
+            {verificationState === 'not started' || verificationState === 'refused' || verificationState === 'expired' || verificationState === 'failed' ? (
               <Button
                 onClick={() => void handleStartVerification()}
-                loading={request.isPending || verificationState === 'opening'}
+                loading={request.isPending}
                 loadingText="Launching verification..."
                 disabled={request.isPending}
               >
                 <QrCode size={14} className="mr-1" aria-hidden="true" />
-                Start verification
+                {verificationState === 'not started' ? 'Start verification' : 'Try again'}
               </Button>
             ) : null}
 
@@ -691,7 +818,7 @@ export function ProfilePage() {
               <>
                 <Button
                   onClick={handleApproveVerification}
-                  loading={approve.isPending || verificationState === 'proof received'}
+                  loading={approve.isPending}
                   loadingText="Verifying proof..."
                 >
                   <CheckCircle2 size={14} className="mr-1" aria-hidden="true" />
@@ -705,6 +832,12 @@ export function ProfilePage() {
                   Cancel
                 </Button>
               </>
+            ) : null}
+
+            {verificationState === 'proof received' ? (
+              <Button disabled loading loadingText="Verifying proof on chain...">
+                Verifying proof...
+              </Button>
             ) : null}
 
             {verificationState === 'verified' ? (
