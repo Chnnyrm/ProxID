@@ -246,3 +246,82 @@ async def agent_identity(
             else "No agent account has been issued on this deployment."
         ),
     }
+
+
+@router.get("/registry")
+async def list_registry_agents(
+    container: Container = Depends(get_container),
+) -> list[dict[str, object]]:
+    """List the registered agents on Concordium testnet CIS-8004 registry contract 12802,0."""
+    return container.concordium.registry.list_registered_agents()
+
+
+@router.get("/verify-card")
+async def verify_card(
+    agent_key: str = Query(default="proxidai", description="Agent key: proxidai or apex"),
+    tamper: bool = Query(default=False, description="Simulate card tampering attack to demonstrate hash mismatch"),
+    container: Container = Depends(get_container),
+) -> dict[str, object]:
+    """Execute live five-point agent card verification against the CIS-8004 registry.
+
+    1. Registry address is official (12802,0)
+    2. Agent status is Active
+    3. Card URL fetched live matches registered URL
+    4. Hash of fetched card matches on-chain hash
+    5. Owner named in card matches NFT owner
+    """
+    from ....services.concordium.registry_service import canonical_hash_of
+
+    state = await container.concordium.registry.get_registration_state(agent_key)
+    if state is None:
+        return {
+            "valid": False,
+            "summary": "Agent is not registered in the CIS-8004 registry",
+            "checks": [],
+            "on_chain_hash": None,
+            "live_hash": None,
+            "hash_mismatch": False,
+        }
+
+    card = await container.concordium.registry.get_agent_card(agent_key) or {}
+    card_copy = dict(card)
+    if tamper:
+        card_copy["description"] = card_copy.get("description", "") + " [TAMPERED_MODIFIED_PAYLOAD]"
+        card_copy["tampered"] = True
+
+    verification = await container.concordium.registry.verify_registered_agent(
+        agent_id=state.agent_id,
+        live_card=card_copy,
+        live_card_url=state.card_url,
+    )
+
+    actual_hash = canonical_hash_of(card_copy)
+    passed_count = sum(1 for c in verification.checks if c.passed)
+    total_count = len(verification.checks)
+
+    return {
+        "agent_id": state.agent_id,
+        "registry_address": state.registry_address,
+        "valid": verification.valid,
+        "summary": (
+            "5/5 on-chain verification checks passed"
+            if verification.valid
+            else f"{passed_count}/{total_count} on-chain verification checks passed"
+        ),
+        "checks": [
+            {
+                "name": check.name,
+                "passed": check.passed,
+                "detail": check.detail,
+                "on_chain_val": check.on_chain_val,
+                "live_val": check.live_val,
+            }
+            for check in verification.checks
+        ],
+        "failed": verification.failed,
+        "card": card_copy,
+        "card_url": state.card_url,
+        "on_chain_hash": state.card_hash,
+        "live_hash": actual_hash,
+        "hash_mismatch": actual_hash != state.card_hash,
+    }

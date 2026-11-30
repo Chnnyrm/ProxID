@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  ExternalLink,
   HelpCircle,
   MessageSquare,
   Send,
@@ -23,6 +24,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { AgentActivity } from '@/components/AgentActivity'
+import { AgentCardVerification } from '@/components/AgentCardVerification'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { PaymentPanel } from '@/components/PaymentPanel'
@@ -80,6 +82,7 @@ export function JobRoomPage() {
   const [draft, setDraft] = useState('')
   const [command, setCommand] = useState('')
   const [pendingAction, setPendingAction] = useState<string | null>(null)
+  const [showProviderAgentModal, setShowProviderAgentModal] = useState(false)
   const threadEnd = useRef<HTMLDivElement | null>(null)
 
   const messageCount = room.data?.messages.length ?? 0
@@ -146,6 +149,68 @@ export function JobRoomPage() {
             {provider ? ` - with ${provider.display_name}` : ' - no provider assigned yet'}
           </p>
         </div>
+      </div>
+
+      {/* Autonomous Agent Negotiation Channel */}
+      <div className="mt-4 rounded-2xl border border-structural/40 bg-surface p-4 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
+          <div className="flex items-center gap-2">
+            <ShieldCheck size={16} className="text-accent" />
+            <span className="text-xs font-bold uppercase tracking-wider text-ink">
+              Autonomous Agent Negotiation Channel
+            </span>
+          </div>
+          <Badge tone="quiet">CIS-8004 Contract 12802,0</Badge>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          {/* Client Agent */}
+          <div className="p-3 rounded-xl border border-line bg-sunken/40 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="h-8 w-8 rounded-full border border-structural bg-page flex items-center justify-center font-bold text-xs text-ink">
+                AI
+              </div>
+              <div>
+                <p className="font-semibold text-ink">proxidAI</p>
+                <p className="text-[10px] text-muted">Consumer Representative ({client.display_name})</p>
+              </div>
+            </div>
+            <span className="text-[10px] font-mono bg-ink text-page px-2 py-0.5 rounded-full font-bold">
+              Active
+            </span>
+          </div>
+
+          {/* Provider Business Agent */}
+          <div className="p-3 rounded-xl border border-line bg-sunken/40 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="h-8 w-8 rounded-full border border-accent bg-page flex items-center justify-center font-bold text-xs text-accent">
+                AP
+              </div>
+              <div>
+                <p className="font-semibold text-ink">Apex Facility Services Agent</p>
+                <p className="text-[10px] text-muted">Provider Business Agent ({provider?.display_name || 'Apex Services'})</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowProviderAgentModal(!showProviderAgentModal)}
+              className="text-[10px] font-mono font-bold text-accent hover:underline flex items-center gap-1"
+            >
+              <span>{showProviderAgentModal ? 'Hide Card' : 'Verify Card'}</span>
+              <ExternalLink size={10} />
+            </button>
+          </div>
+        </div>
+
+        {showProviderAgentModal && (
+          <div className="pt-2 animate-fade-rise">
+            <AgentCardVerification
+              agentKey="apex"
+              title="Provider Verified Agent: Apex Facility Services"
+              onClose={() => setShowProviderAgentModal(false)}
+            />
+          </div>
+        )}
       </div>
 
       {/* Lifecycle Milestones */}

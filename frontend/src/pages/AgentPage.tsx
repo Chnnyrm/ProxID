@@ -49,6 +49,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { AgentCharacterIllustration } from '@/components/illustrations/CartoonIllustrations'
+import { AgentCardVerification } from '@/components/AgentCardVerification'
 import { useAuth } from '@/hooks/useAuth'
 import {
   useAgentActivity,
@@ -92,6 +93,8 @@ export function AgentPage() {
   const handledListenRef = useRef(false)
 
   const { isSignedIn, isLoading, user } = useAuth()
+  const [showRegistryModal, setShowRegistryModal] = useState(false)
+  const [inspectedAgent, setInspectedAgent] = useState<'proxidai' | 'apex'>('proxidai')
   const tools = useAgentTools()
   const card = useAgentCard(isSignedIn)
   const identity = useAgentIdentity(isSignedIn)
@@ -532,7 +535,71 @@ export function AgentPage() {
             </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowRegistryModal(!showRegistryModal)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-structural bg-surface hover:bg-sunken text-xs font-semibold text-ink shadow-xs transition-colors"
+        >
+          <ShieldCheck size={14} className="text-accent" />
+          <span className="hidden sm:inline">CIS-8004 Registry (2 Agents)</span>
+          <span className="sm:hidden">Agents (2)</span>
+        </button>
       </header>
+
+      {/* CIS-8004 Multi-Agent Registry Panel */}
+      {showRegistryModal && (
+        <div className="p-4 border-b border-line bg-page space-y-4 animate-fade-rise">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-ink uppercase tracking-wider flex items-center gap-2">
+                <img src="/brands/concordium.svg" alt="Concordium" className="h-4 w-4" />
+                <span>Concordium Testnet CIS-8004 Registry (Contract 12802,0)</span>
+              </h2>
+              <p className="text-xs text-muted mt-0.5">
+                Two autonomous registered agents: Consumer Representative (B2C) and Provider Business Agent (B2B).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowRegistryModal(false)}
+              className="text-xs font-semibold text-muted hover:text-ink px-2 py-1"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setInspectedAgent('proxidai')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                inspectedAgent === 'proxidai'
+                  ? 'border-structural bg-accent text-accent-ink shadow-xs'
+                  : 'border-line bg-surface text-ink hover:bg-sunken'
+              }`}
+            >
+              proxidAI (Consumer)
+            </button>
+            <button
+              type="button"
+              onClick={() => setInspectedAgent('apex')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                inspectedAgent === 'apex'
+                  ? 'border-structural bg-accent text-accent-ink shadow-xs'
+                  : 'border-line bg-surface text-ink hover:bg-sunken'
+              }`}
+            >
+              Apex Facility Agent (Provider B2B)
+            </button>
+          </div>
+
+          <AgentCardVerification
+            agentKey={inspectedAgent}
+            onClose={() => setShowRegistryModal(false)}
+          />
+        </div>
+      )}
 
       {/* 2. Conversation Message Thread */}
       <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-4 pb-28 lg:pb-24">
