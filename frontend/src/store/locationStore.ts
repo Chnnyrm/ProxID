@@ -45,7 +45,7 @@ const stored = typeof localStorage !== 'undefined' ? readStored() : null
 
 export const useLocationStore = create<LocationState>((set) => ({
   coordinates: stored ?? DEMO_LOCATION,
-  radiusKm: 5,
+  radiusKm: 15,
   source: stored ? 'stored' : 'demo',
 
   setCoordinates: (coordinates, source) => {
