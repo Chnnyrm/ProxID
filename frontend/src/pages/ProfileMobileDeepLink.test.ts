@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildAndroidIntentUrl,
+  buildConcordiumDirectDeepLinkUrl,
   buildIosDeepLinkUrl,
   CONCORDIUM_WALLET_URLS,
 } from './ProfilePage'
@@ -53,5 +54,13 @@ describe('Profile Mobile Deep Linking & Store URLs', () => {
     const url = buildIosDeepLinkUrl(nonce)
 
     expect(url).toBe('concordiumwallet://verify?nonce=test-nonce-12345678')
+  })
+
+  it('generates direct Concordium custom scheme URL for mobile verification', () => {
+    const url = buildConcordiumDirectDeepLinkUrl(nonce, domain)
+    expect(url).toBe('concordium://verify?nonce=test-nonce-12345678&domain=proxid-psi.vercel.app')
+
+    const urlWithoutDomain = buildConcordiumDirectDeepLinkUrl(nonce)
+    expect(urlWithoutDomain).toBe('concordium://verify?nonce=test-nonce-12345678')
   })
 })

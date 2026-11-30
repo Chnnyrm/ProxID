@@ -63,6 +63,11 @@ export function buildIosDeepLinkUrl(nonce: string, boundDomain?: string): string
   return `concordiumwallet://verify?nonce=${encodeURIComponent(nonce)}${domainParam}`
 }
 
+export function buildConcordiumDirectDeepLinkUrl(nonce: string, boundDomain?: string): string {
+  const domainParam = boundDomain ? `&domain=${encodeURIComponent(boundDomain)}` : ''
+  return `concordium://verify?nonce=${encodeURIComponent(nonce)}${domainParam}`
+}
+
 export function getActiveVerificationNonce(
   requestData?: { nonce?: string } | null,
   verificationData?: { nonce?: string } | null,
@@ -149,13 +154,32 @@ export function ProfilePage() {
         // Fallback if QR generation fails
       }
 
-      // On mobile, automatically open the wallet app immediately on tap (one action, not two)
+      // On mobile, automatically attempt deep linking to the wallet app immediately on tap
       if (isMobile) {
-        if (isAndroid) {
-          window.location.href = buildAndroidIntentUrl(req.nonce, req.bound_domain)
-        } else {
-          window.location.href = buildIosDeepLinkUrl(req.nonce, req.bound_domain)
+        const directDeepLink = buildConcordiumDirectDeepLinkUrl(req.nonce, req.bound_domain)
+        const storeUrl = isAndroid
+          ? CONCORDIUM_WALLET_URLS.androidPlayStore
+          : isIOS
+            ? CONCORDIUM_WALLET_URLS.iosAppStore
+            : CONCORDIUM_WALLET_URLS.webWallet
+
+        // Attempt to launch the installed Concordium app directly via custom URI scheme
+        window.location.href = directDeepLink
+
+        // Fallback: only navigate to store if the app is NOT installed and page remains visible
+        const fallbackTimer = setTimeout(() => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+            window.location.href = storeUrl
+          }
+        }, 2500)
+
+        const clearFallback = () => {
+          if (document.visibilityState === 'hidden') {
+            clearTimeout(fallbackTimer)
+            document.removeEventListener('visibilitychange', clearFallback)
+          }
         }
+        document.addEventListener('visibilitychange', clearFallback)
       }
     } catch (err: unknown) {
       setUiStateOverride(null)
@@ -762,17 +786,10 @@ export function ProfilePage() {
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {activeNonce ? (
                       <a
-                        href={
-                          isAndroid
-                            ? buildAndroidIntentUrl(
-                                activeNonce,
-                                (request.data ?? verification.data)?.bound_domain,
-                              )
-                            : buildIosDeepLinkUrl(
-                                activeNonce,
-                                (request.data ?? verification.data)?.bound_domain,
-                              )
-                        }
+                        href={buildConcordiumDirectDeepLinkUrl(
+                          activeNonce,
+                          (request.data ?? verification.data)?.bound_domain,
+                        )}
                         className="rounded-lg border border-structural bg-ink px-4 py-2 text-xs font-semibold text-page shadow-xs hover:opacity-90 inline-flex items-center gap-1.5"
                       >
                         Open in Concordium ID App
