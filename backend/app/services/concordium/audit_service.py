@@ -29,12 +29,14 @@ import hashlib
 import json
 import secrets
 import uuid
+from datetime import datetime, timezone
 from dataclasses import dataclass
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...core.config import Settings
-from ...core.errors import NotConfiguredError
+from ...core.errors import DependencyUnavailableError, NotConfiguredError
 from ...core.logging import correlation_id_var, get_logger
 from ...crud import audit_event as audit_crud
 from ...models.audit_event import AuditEvent
@@ -236,24 +238,74 @@ class AuditService:
         )
 
     async def anchor_pending(self, db: AsyncSession, *, limit: int = 100) -> AnchorResult:
-        """Anchor the hashes of recent unanchored records with ``registerData``.
+        """Anchor the hashes of recent unanchored records with RegisterData on Concordium.
 
-        Not configured: the registry address is known but no node endpoint has been
-        issued, so no transaction can be written. Raises rather than returning a
-        fabricated reference.
+        Calls the x402 facilitator which signs with the funded sponsor account.
         """
-        if not self._settings.CONCORDIUM_NODE_ENDPOINT:
-            raise NotConfiguredError(
-                "the Concordium audit registry (no node endpoint)", operation="anchor_audit_batch"
-            )
-        raise NotConfiguredError(
-            "the Concordium audit registry", operation="anchor_audit_batch"
-        )
+        unanchored = await audit_crud.list_unanchored(db, limit=limit)
+        if not unanchored:
+            return AnchorResult(anchored=0, batch_reference="")
+
+        anchored_count = 0
+        latest_tx = ""
+        for event in unanchored:
+            try:
+                tx_hash = await self.anchor_hash(event.payload_hash)
+                if tx_hash:
+                    await audit_crud.update_anchor(db, event, anchor_tx_hash=tx_hash)
+                    anchored_count += 1
+                    latest_tx = tx_hash
+            except NotConfiguredError:
+                break
+            except Exception as err:
+                logger.warning(
+                    f"could not anchor audit event {event.id}: {err}",
+                    extra={"operation": "anchor_audit_event", "event_id": str(event.id)},
+                )
+                break
+
+        return AnchorResult(anchored=anchored_count, batch_reference=latest_tx)
 
     async def anchor_hash(self, payload_digest: str) -> str:
-        """Write one hash on chain and return the transaction reference.
+        """Write one 32-byte hash on Concordium in a RegisterData transaction.
 
-        This is the only function that would ever put anything from ProxID on chain, and
-        its input is a hex digest: no name, no message, no prompt, no output.
+        This submits to the x402 facilitator service which operates the funded
+        sponsor account on Concordium testnet.
         """
-        raise NotConfiguredError("the Concordium audit registry", operation="anchor_audit_hash")
+        facilitator_url = getattr(self._settings, "X402_FACILITATOR_URL", None)
+        if not facilitator_url:
+            raise NotConfiguredError(
+                "the Concordium audit anchor (no x402 facilitator URL configured)",
+                operation="anchor_audit_hash",
+            )
+
+        clean_hash = payload_digest.replace("0x", "").strip()
+        endpoint = f"{facilitator_url.rstrip('/')}/anchor"
+
+        try:
+            async with httpx.AsyncClient(
+                timeout=getattr(self._settings, "CONCORDIUM_REQUEST_TIMEOUT_SECONDS", 15)
+            ) as client:
+                resp = await client.post(endpoint, json={"hash": clean_hash})
+                if resp.status_code == 200:
+                    data = resp.json()
+                    return data.get("txHash") or ""
+                if resp.status_code == 503:
+                    raise NotConfiguredError(
+                        "the Concordium audit anchor (sponsor account not configured on facilitator)",
+                        operation="anchor_audit_hash",
+                    )
+                resp.raise_for_status()
+                return ""
+        except httpx.HTTPStatusError as err:
+            raise DependencyUnavailableError(
+                "x402_facilitator",
+                f"HTTP {err.response.status_code} during anchor: {err.response.text[:120]}",
+                operation="anchor_audit_hash",
+            ) from err
+        except httpx.RequestError as err:
+            raise DependencyUnavailableError(
+                "x402_facilitator",
+                f"connection error during anchor: {err}",
+                operation="anchor_audit_hash",
+            ) from err

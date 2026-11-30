@@ -27,7 +27,15 @@
 import http from 'node:http'
 import { ExactConcordiumScheme } from '@x402/concordium/exact/facilitator'
 import { ExactConcordiumScheme as ClientScheme } from '@x402/concordium/exact/client'
-import { AccountAddress, buildBasicAccountSigner } from '@concordium/web-sdk'
+import {
+  AccountAddress,
+  AccountTransactionType,
+  DataBlob,
+  TransactionExpiry,
+  buildBasicAccountSigner,
+  signTransaction,
+} from '@concordium/web-sdk'
+import { ConcordiumGRPCNodeClient, credentials } from '@concordium/web-sdk/nodejs'
 import {
   CONCORDIUM_TESTNET_CAIP2,
   CONCORDIUM_TESTNET_GRPC,
@@ -267,6 +275,62 @@ const routes = {
       send(res, 200, result)
     } catch (error) {
       send(res, 200, { success: false, errorReason: error?.message || String(error) })
+    }
+  },
+
+  'POST /anchor': async (req, res) => {
+    let body
+    try {
+      body = await readJson(req)
+    } catch (error) {
+      return send(res, 400, { error: error.message })
+    }
+
+    const rawHash = body?.hash || body?.data || body?.payload_hash
+    if (!rawHash || typeof rawHash !== 'string') {
+      return send(res, 400, { error: 'missing 32-byte hex hash in request body' })
+    }
+    const cleanHash = rawHash.replace(/^0x/, '').trim()
+    if (!/^[0-9a-fA-F]{64}$/.test(cleanHash)) {
+      return send(res, 400, { error: 'invalid hash: expected 64-character hex string (32 bytes)' })
+    }
+
+    if (!SPONSOR_ADDRESS || !SPONSOR_PRIVATE_KEY) {
+      return send(res, 503, {
+        error: 'missing sponsor credentials: set X402_SPONSOR_ADDRESS and X402_SPONSOR_PRIVATE_KEY',
+      })
+    }
+
+    try {
+      const client = new ConcordiumGRPCNodeClient(NODE_HOST, NODE_PORT, credentials.createSsl())
+      const sender = AccountAddress.fromBase58(SPONSOR_ADDRESS)
+      const nonceInfo = await client.getNextAccountNonce(sender)
+
+      const header = {
+        sender,
+        nonce: nonceInfo.nonce,
+        expiry: TransactionExpiry.fromDate(new Date(Date.now() + 300000)),
+      }
+      const dataBlob = new DataBlob(Buffer.from(cleanHash, 'hex'))
+      const tx = {
+        header,
+        payload: { data: dataBlob },
+        type: AccountTransactionType.RegisterData,
+      }
+      const signer = buildBasicAccountSigner(SPONSOR_PRIVATE_KEY)
+      const signature = await signTransaction(tx, signer)
+      const txHash = await client.sendAccountTransaction(tx, signature)
+      const txHashStr = typeof txHash === 'string' ? txHash : txHash.toString()
+
+      send(res, 200, {
+        txHash: txHashStr,
+        hash: cleanHash,
+        explorerUrl: `https://testnet.ccdexplorer.io/transaction/${txHashStr}`,
+        timestamp: new Date().toISOString(),
+      })
+    } catch (error) {
+      const safeMessage = error?.message?.replace(/[0-9a-fA-F]{64}/g, '[REDACTED]') || String(error)
+      send(res, 500, { error: `anchoring transaction failed: ${safeMessage}` })
     }
   },
 }
