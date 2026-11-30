@@ -92,6 +92,7 @@ class ProviderSpec:
     company: str | None
     listings: tuple[tuple[str, str, str, float], ...] = ()
     avatar_url: str | None = None
+    concordium_address: str | None = None
 
 
 @dataclass(frozen=True)
@@ -159,6 +160,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         # A company-backed agent: its own account, separate from the human's.
         agent_account="demo-agent-account-northgate",
         company="Northgate Facilities Ltd",
+        concordium_address="4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy",
         listings=(
             ("Emergency plumbing call-out", "Burst pipes, blocked drains and leaks, same day.", "plumbing", 12000.0),
             ("Office deep clean", "Weekend deep clean for up to 200 square metres.", "cleaning", 45000.0),
@@ -177,6 +179,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         proof_reference="demo-proof-ref-amaka-0002",
         agent_account=None,
         company=None,
+        concordium_address="4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy",
         listings=(
             ("Socket and wiring repair", "Diagnose and fix faulty sockets, switches and wiring.", "electrical", 8000.0),
         ),
@@ -194,6 +197,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         proof_reference="demo-proof-ref-tunde-0003",
         agent_account=None,
         company=None,
+        concordium_address="4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy",
         listings=(("Fumigation, two-bedroom flat", "Cockroaches, bedbugs and rodents. Pet-safe.", "pest-control", 15000.0),),
         avatar_url="https://res.cloudinary.com/dxssh54wy/image/upload/v1795532080/proxid/avatars/c38374ac9e034d15bc6bcc826a88e8bc.png",
     ),
@@ -209,6 +213,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         proof_reference=None,
         agent_account=None,
         company=None,
+        concordium_address="4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy",
         listings=(("Washing machine repair", "Drum, pump and control board faults.", "appliance-repair", 9500.0),),
         avatar_url="https://res.cloudinary.com/dxssh54wy/image/upload/v1795532080/proxid/avatars/3493394a0ef049239b570bf4f9915ca7.png",
     ),
@@ -224,6 +229,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         proof_reference="demo-proof-ref-kosi-0004",
         agent_account=None,
         company=None,
+        concordium_address="4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy",
         listings=(
             (
                 "Deep tissue massage and back relief",
@@ -486,6 +492,7 @@ async def seed(session: AsyncSession) -> SeedReport:
                 "is_demo": True,
                 "is_active": True,
                 "concordium_account_address": f"demo-human-account-{spec.key}",
+                "concordium_address": getattr(spec, "concordium_address", None),
                 "concordium_verified": spec.verified,
                 "concordium_zk_proof_ref": spec.proof_reference,
                 "verified_at": now - timedelta(days=10) if spec.verified else None,

@@ -3,13 +3,69 @@
  *
  * Prevents a single broken component from unmounting the whole React app tree into a blank page.
  * Provides a retry button and navigation to safety.
+ * In response to retry, resets error state and tells React Query to refetch failed queries via QueryClient.resetQueries().
+ * When an error is non-retryable (e.g. 404 / profile not found), disables Try again and offers a "Back to home" link.
  * Clears error automatically when resetKey (route path) changes.
  * Pure ASCII only.
  */
 
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { AlertTriangle, ChevronDown, RefreshCw, MapPin } from 'lucide-react'
+import { AlertTriangle, ChevronDown, RefreshCw, MapPin, Home } from 'lucide-react'
+import type { QueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { queryClient as defaultQueryClient } from '@/lib/queryClient'
+
+export interface NonRetryableInfo {
+  isNonRetryable: boolean
+  reason: string
+}
+
+export function getNonRetryableDetails(
+  error: unknown,
+  pathname?: string,
+): NonRetryableInfo {
+  if (!error) return { isNonRetryable: false, reason: '' }
+
+  const status =
+    (error as { status?: number })?.status ??
+    (error as { statusCode?: number })?.statusCode ??
+    (error as { response?: { status?: number } })?.response?.status
+
+  const message = (error instanceof Error ? error.message : String(error)).toLowerCase()
+  const currentPath =
+    pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '')
+  const isProfileRoute =
+    currentPath.startsWith('/u/') || currentPath.includes('/u/') || message.includes('profile')
+
+  const is404 =
+    status === 404 ||
+    message.includes('404') ||
+    message.includes('not found') ||
+    message.includes('cannot find')
+
+  if (is404) {
+    return {
+      isNonRetryable: true,
+      reason: isProfileRoute
+        ? 'This profile could not be found'
+        : 'This page or resource could not be found',
+    }
+  }
+
+  if (
+    status === 401 ||
+    status === 403 ||
+    message.includes('unauthorized') ||
+    message.includes('forbidden')
+  ) {
+    return {
+      isNonRetryable: true,
+      reason: 'You do not have permission to view this page',
+    }
+  }
+
+  return { isNonRetryable: false, reason: '' }
+}
 
 interface Props {
   children: ReactNode
@@ -19,12 +75,17 @@ interface Props {
   label?: string
   /** Render compact card rather than full-page layout. */
   compact?: boolean
+  /** Optional custom QueryClient for cache invalidation and refetching. Defaults to app singleton. */
+  queryClient?: QueryClient
+  /** Optional callback invoked on retry before clearing error. */
+  onReset?: () => void | Promise<void>
 }
 
 interface State {
   error: Error | null
   componentStack: string | null
   showDetails: boolean
+  isRetrying: boolean
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -32,6 +93,7 @@ export class ErrorBoundary extends Component<Props, State> {
     error: null,
     componentStack: null,
     showDetails: false,
+    isRetrying: false,
   }
 
   static getDerivedStateFromError(error: Error): Partial<State> {
@@ -45,12 +107,30 @@ export class ErrorBoundary extends Component<Props, State> {
 
   override componentDidUpdate(prevProps: Props): void {
     if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
-      this.reset()
+      void this.reset()
     }
   }
 
-  reset = (): void => {
-    this.setState({ error: null, componentStack: null, showDetails: false })
+  reset = async (): Promise<void> => {
+    this.setState({ isRetrying: true })
+    try {
+      if (this.props.onReset) {
+        await this.props.onReset()
+      }
+    } catch (e) {
+      console.warn('[ErrorBoundary] onReset callback failed:', e)
+    }
+
+    const client = this.props.queryClient ?? defaultQueryClient
+    if (client) {
+      try {
+        await client.resetQueries()
+      } catch (e) {
+        console.warn('[ErrorBoundary] QueryClient.resetQueries() failed:', e)
+      }
+    }
+
+    this.setState({ error: null, componentStack: null, showDetails: false, isRetrying: false })
   }
 
   toggleDetails = (): void => {
@@ -58,13 +138,21 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   render(): ReactNode {
-    const { error, componentStack, showDetails } = this.state
+    const { error, componentStack, showDetails, isRetrying } = this.state
     if (!error) {
       return this.props.children
     }
 
-    const { compact, label } = this.props
-    const title = label ? `${label} could not load` : 'This page could not load'
+    const { compact, label, resetKey } = this.props
+    const { isNonRetryable, reason } = getNonRetryableDetails(error, resetKey)
+    const title = isNonRetryable
+      ? reason
+      : label
+        ? `${label} could not load`
+        : 'This page could not load'
+    const description = isNonRetryable
+      ? reason
+      : error.message || 'An unexpected error occurred while rendering.'
 
     const errorDetails = showDetails ? (
       <div className="mt-4 text-left">
@@ -87,12 +175,30 @@ export class ErrorBoundary extends Component<Props, State> {
                 {title}
               </h3>
               <p className="mt-1 text-xs text-muted">
-                {error.message || 'An unexpected error occurred while rendering.'}
+                {description}
               </p>
-              <div className="mt-3 flex items-center gap-3">
-                <Button size="sm" intent="primary" onClick={this.reset}>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <Button
+                  size="sm"
+                  intent="primary"
+                  onClick={() => void this.reset()}
+                  disabled={isNonRetryable || isRetrying}
+                  aria-disabled={isNonRetryable || isRetrying}
+                  loading={isRetrying}
+                  loadingText="Retrying..."
+                  title={isNonRetryable ? reason : 'Try loading again'}
+                >
                   <RefreshCw size={12} className="mr-1.5" /> Try again
                 </Button>
+                {isNonRetryable ? (
+                  <a
+                    href="/"
+                    className="font-mono text-xs text-accent hover:underline inline-flex items-center gap-1"
+                  >
+                    <Home size={12} />
+                    <span>Back to home</span>
+                  </a>
+                ) : null}
                 <button
                   type="button"
                   onClick={this.toggleDetails}
@@ -123,23 +229,42 @@ export class ErrorBoundary extends Component<Props, State> {
               {title}
             </h1>
             <p className="text-xs text-muted max-w-sm mx-auto leading-relaxed">
-              {error.message || 'An unexpected error occurred in this view.'}
+              {description}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-            <Button size="sm" intent="primary" onClick={this.reset}>
-              <RefreshCw size={13} className="mr-1.5" /> Try again
-            </Button>
             <Button
               size="sm"
-              intent="secondary"
-              onClick={() => {
-                this.reset()
-                window.location.href = '/map'
-              }}
+              intent="primary"
+              onClick={() => void this.reset()}
+              disabled={isNonRetryable || isRetrying}
+              aria-disabled={isNonRetryable || isRetrying}
+              loading={isRetrying}
+              loadingText="Retrying..."
+              title={isNonRetryable ? reason : 'Try loading again'}
             >
-              <MapPin size={13} className="mr-1.5" /> Go to Map
+              <RefreshCw size={13} className="mr-1.5" /> Try again
             </Button>
+            {isNonRetryable ? (
+              <a
+                href="/"
+                className="inline-flex items-center justify-center rounded-xl border border-structural bg-surface px-4 py-2 text-xs font-semibold text-ink shadow-xs hover:bg-sunken transition-colors gap-1.5"
+              >
+                <Home size={13} />
+                <span>Back to home</span>
+              </a>
+            ) : (
+              <Button
+                size="sm"
+                intent="secondary"
+                onClick={() => {
+                  void this.reset()
+                  window.location.href = '/map'
+                }}
+              >
+                <MapPin size={13} className="mr-1.5" /> Go to Map
+              </Button>
+            )}
           </div>
           <div>
             <button

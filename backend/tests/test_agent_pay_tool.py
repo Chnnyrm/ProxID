@@ -33,7 +33,7 @@ async def test_pay_for_service_requires_consent_first() -> None:
         _settings = Settings(
             APP_ENV="test",
             SECRET_KEY="test-only-secret-key-that-is-long-enough-32",
-            CONCORDIUM_X402_MERCHANT_ACCOUNT="3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW",
+            CONCORDIUM_X402_MERCHANT_ACCOUNT="4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy",
         )
         _spending = AgentSpendingPolicy(_settings)
 
@@ -61,7 +61,7 @@ async def test_pay_for_service_requires_consent_first() -> None:
 
     result = await _tool_pay_for_service(
         context,
-        {"amount": 1.0, "recipient_account": "3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW"},
+        {"amount": 1.0, "recipient_account": "4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy"},
     )
     assert result["ok"] is False
     assert result["requires_consent"] is True
@@ -76,7 +76,7 @@ async def test_pay_for_service_enforces_spending_caps() -> None:
         APP_ENV="test",
         SECRET_KEY="test-only-secret-key-that-is-long-enough-32",
         AGENT_SPEND_PER_PAYMENT_LIMIT=50.0,
-        AGENT_RECIPIENT_ALLOWLIST="3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW",
+        AGENT_RECIPIENT_ALLOWLIST="4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy",
     )
     spending = AgentSpendingPolicy(settings)
 
@@ -112,13 +112,66 @@ async def test_pay_for_service_enforces_spending_caps() -> None:
         context,
         {
             "amount": 100.0,
-            "recipient_account": "3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW",
+            "recipient_account": "4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy",
             "consent": True,
         },
     )
     assert result["ok"] is False
     assert result["status"] == "refused_by_policy"
     assert result["reason"] == "above_per_payment_cap"
+
+
+@pytest.mark.asyncio
+async def test_pay_for_service_refuses_self_payment_loop() -> None:
+    """Payments to the sponsor or payer account are refused immediately."""
+    settings = Settings(
+        APP_ENV="test",
+        SECRET_KEY="test-only-secret-key-that-is-long-enough-32",
+        X402_SPONSOR_ADDRESS="3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW",
+        X402_PAYER_ADDRESS="4EuBPU3CKVWkWxHxUtq9fhazzuCx9dWFkdL5TjUTwkAwZ3bj98",
+    )
+    spending = AgentSpendingPolicy(settings)
+
+    class MockPayments:
+        _settings = settings
+        _spending = spending
+
+    class MockUser:
+        id = "441ef61b-5040-5abe-a679-5080ef6eaa68"
+
+    class MockDb:
+        async def execute(self, *args, **kwargs):
+            class MockRes:
+                def scalar_one_or_none(self):
+                    return None
+            return MockRes()
+
+    context = ToolContext(
+        db=MockDb(),
+        user=MockUser(),
+        jobs=None,
+        listings=None,
+        messages=None,
+        payments=MockPayments(),
+        users=None,
+        spending=spending,
+    )
+
+    res_sponsor = await _tool_pay_for_service(
+        context,
+        {"amount": 1.0, "recipient_account": "3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW", "consent": True},
+    )
+    assert res_sponsor["ok"] is False
+    assert res_sponsor["status"] == "refused"
+    assert res_sponsor["error"] == "self_payment_prohibited"
+
+    res_payer = await _tool_pay_for_service(
+        context,
+        {"amount": 1.0, "recipient_account": "4EuBPU3CKVWkWxHxUtq9fhazzuCx9dWFkdL5TjUTwkAwZ3bj98", "consent": True},
+    )
+    assert res_payer["ok"] is False
+    assert res_payer["status"] == "refused"
+    assert res_payer["error"] == "self_payment_prohibited"
 
 
 def test_summarise_step_for_pay_for_service() -> None:

@@ -26,7 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.config import Settings
-from ..core.errors import AuthorizationError, NotFoundError
+from ..core.errors import AuthorizationError, NotFoundError, ValidationError
 from ..core.logging import get_logger
 from ..crud import job as job_crud
 from ..crud import user as user_crud
@@ -416,11 +416,18 @@ class PaymentService:
     ) -> dict[str, Any]:
         """Generate an exact payment quote with network, asset, and fee payer."""
         fee_payer = await self.fetch_fee_payer()
+        payer = self._settings.X402_PAYER_ADDRESS
         recipient = (
             pay_to
             or self._settings.CONCORDIUM_X402_MERCHANT_ACCOUNT
-            or "3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW"
+            or "4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy"
         )
+        if recipient and (recipient == payer or recipient == fee_payer):
+            raise ValidationError(
+                f"payment recipient {recipient} cannot equal payer ({payer}) or sponsor ({fee_payer}) (layer=service)",
+                operation="get_quote",
+                external_message="Payment recipient cannot be the payer or fee sponsor account.",
+            )
         return {
             "x402Version": 2,
             "scheme": "exact",
@@ -533,6 +540,16 @@ class PaymentService:
             requirements.get("payTo")
             or self._settings.CONCORDIUM_X402_MERCHANT_ACCOUNT
         )
+        sponsor_address = await self.fetch_fee_payer()
+
+        # Prohibit self-payment loop
+        if payee_account and (payee_account == payer_account or payee_account == sponsor_address):
+            return {
+                "success": False,
+                "status": "failed",
+                "error": "self_payment_prohibited",
+                "errorReason": "Payment recipient cannot equal payer or sponsor account (self-payment loop prohibited).",
+            }
         raw_amount = (
             requirements.get("price", {}).get("amount")
             or requirements.get("amount")

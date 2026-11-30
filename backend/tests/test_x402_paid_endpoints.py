@@ -19,8 +19,9 @@ def app_client() -> TestClient:
         APP_ENV="test",
         SECRET_KEY="test-only-secret-key-that-is-long-enough-32",
         FEATURE_X402_PAYMENTS=True,
-        CONCORDIUM_X402_MERCHANT_ACCOUNT="3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW",
+        CONCORDIUM_X402_MERCHANT_ACCOUNT="4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy",
         X402_SPONSOR_ADDRESS="3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW",
+        X402_PAYER_ADDRESS="4EuBPU3CKVWkWxHxUtq9fhazzuCx9dWFkdL5TjUTwkAwZ3bj98",
     )
     return TestClient(create_app(settings), raise_server_exceptions=False)
 
@@ -66,4 +67,38 @@ def test_protected_resource_returns_error_reason_on_invalid_payment() -> None:
         data = response.json()
         assert data["success"] is False
         assert "errorReason" in data
+
+
+def test_quote_endpoint_refuses_self_payment_to_sponsor_or_payer() -> None:
+    """Refuse to create a payment whose recipient equals the payer or sponsor."""
+    with app_client() as client:
+        # Payer loop
+        res_payer = client.post(
+            "/api/v1/payments/quote",
+            json={"pay_to": "4EuBPU3CKVWkWxHxUtq9fhazzuCx9dWFkdL5TjUTwkAwZ3bj98"},
+        )
+        assert res_payer.status_code == 422 or res_payer.status_code == 400
+
+        # Sponsor loop
+        res_sponsor = client.post(
+            "/api/v1/payments/quote",
+            json={"pay_to": "3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW"},
+        )
+        assert res_sponsor.status_code == 422 or res_sponsor.status_code == 400
+
+
+def test_user_model_has_optional_concordium_address() -> None:
+    """Every user account can lazily hold a concordium_address without a role check."""
+    from app.models.user import User
+    from app.schemas.user import UserOut, UserUpdate
+
+    # Model column exists and is nullable
+    col = User.__table__.columns.get("concordium_address")
+    assert col is not None
+    assert col.nullable is True
+
+    # Pydantic schemas include concordium_address
+    update = UserUpdate(concordium_address="4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy")
+    assert update.concordium_address == "4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy"
+
 

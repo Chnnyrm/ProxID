@@ -94,6 +94,14 @@ export function ServicesPage() {
   const [pubPrice, setPubPrice] = useState('')
   const [pubCatId, setPubCatId] = useState('')
   const [pubImages, setPubImages] = useState<string[]>([])
+  const [pubConcordiumAddress, setPubConcordiumAddress] = useState('')
+  const updateProfile = useAuthStore((state) => state.updateProfile)
+
+  useEffect(() => {
+    if (user?.concordium_address) {
+      setPubConcordiumAddress(user.concordium_address)
+    }
+  }, [user?.concordium_address])
 
   const handleNearbyToggle = async () => {
     setIsLocating(true)
@@ -131,6 +139,14 @@ export function ServicesPage() {
     if (!pubTitle.trim() || !pubPrice) return
     const priceNum = parseFloat(pubPrice)
     if (isNaN(priceNum) || priceNum <= 0) return
+
+    if (pubConcordiumAddress.trim() && pubConcordiumAddress.trim() !== user?.concordium_address) {
+      try {
+        await updateProfile({ concordium_address: pubConcordiumAddress.trim() })
+      } catch {
+        // Non-blocking optional address save
+      }
+    }
 
     await createListingMutation.mutateAsync({
       title: pubTitle.trim(),
@@ -421,6 +437,22 @@ export function ServicesPage() {
                 categories={categoriesQuery.data}
                 placeholder="Select Category (optional)"
               />
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                  Concordium Payout Address (optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="4nk2Ko3JT5MT... (optional, needed to receive payments)"
+                  value={pubConcordiumAddress}
+                  onChange={(e) => setPubConcordiumAddress(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-sunken/40 px-3 py-2 text-xs font-mono text-ink placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-structural"
+                />
+                <p className="mt-1 text-[11px] text-muted">
+                  The Concordium account that will receive payments for this service.
+                </p>
+              </div>
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">

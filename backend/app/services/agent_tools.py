@@ -726,16 +726,27 @@ async def _tool_pay_for_service(
     recipient = args.get("recipient_account") or args.get("pay_to")
     if not recipient and target_job and target_job.provider_id:
         provider = await context.users.get_by_id(context.db, target_job.provider_id)
-        if provider and provider.concordium_account_address:
-            if len(provider.concordium_account_address) >= 45 and not provider.concordium_account_address.startswith("demo-"):
-                recipient = provider.concordium_account_address
+        if provider:
+            addr = provider.concordium_address or provider.concordium_account_address
+            if addr and len(addr) >= 45 and not addr.startswith("demo-"):
+                recipient = addr
 
     if not recipient:
         recipient = (
             context.payments._settings.CONCORDIUM_X402_MERCHANT_ACCOUNT
-            or context.payments._settings.X402_SPONSOR_ADDRESS
-            or "3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW"
+            or "4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy"
         )
+
+    # Prohibit self-payment loop
+    payer_addr = context.payments._settings.X402_PAYER_ADDRESS
+    sponsor_addr = context.payments._settings.X402_SPONSOR_ADDRESS
+    if recipient in (payer_addr, sponsor_addr):
+        return {
+            "ok": False,
+            "status": "refused",
+            "message": "Payment refused: recipient cannot be the payer or fee sponsor account (self-payment loop prohibited).",
+            "error": "self_payment_prohibited",
+        }
 
     # 1. Check consent
     has_consent = bool(args.get("consent") or args.get("approved") or args.get("confirm"))
