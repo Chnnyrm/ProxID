@@ -204,6 +204,42 @@ class PaymentService:
                 "configured": self._x402.is_configured,
             },
         )
+
+        try:
+            from .notification_service import dispatch_notification
+
+            payee_label = payee.display_name if payee else "Provider"
+            pay_actions = [
+                {
+                    "action": "approve",
+                    "title": "Approve",
+                    "type": "execute",
+                    "receipt_id": str(receipt.id),
+                    "endpoint": "/api/v1/payments/x402/settle",
+                    "method": "POST",
+                    "payload": {"receipt_id": str(receipt.id)},
+                    "successMessage": f"Payment approved ({job.price} CCD)",
+                },
+                {
+                    "action": "decline",
+                    "title": "Decline",
+                    "type": "execute",
+                    "successMessage": f"Payment declined for {payee_label}",
+                },
+            ]
+            await dispatch_notification(
+                db,
+                self._settings,
+                user_id=job.client_id,
+                title="Payment Approval",
+                message=f"{payee_label} requested {job.price} CCD for {job.title}",
+                link=f"/jobs/{job.id}",
+                type="payment",
+                actions=pay_actions,
+            )
+        except Exception:
+            pass
+
         return PaymentView(
             configured=self._x402.is_configured,
             status=receipt.status,

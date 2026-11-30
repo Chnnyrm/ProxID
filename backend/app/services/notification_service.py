@@ -73,6 +73,7 @@ async def dispatch_notification(
     type: str = "agent",
     tag: str | None = None,
     actions: list[dict[str, Any]] | None = None,
+    image: str | None = None,
 ) -> tuple[Notification, str, bool]:
     """Dispatch an actionable notification.
 
@@ -88,6 +89,7 @@ async def dispatch_notification(
         link=link,
         type=type,
         actions=actions,
+        image=image,
     )
 
     path_tag = "[Web Push]" if push_delivered else "[In-App]"

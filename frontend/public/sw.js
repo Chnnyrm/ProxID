@@ -1,7 +1,7 @@
 // Service Worker for ProxID Push Notifications and Offline Shell
 // Pure ASCII only.
 
-var CACHE_NAME = 'proxid-appshell-v3';
+var CACHE_NAME = 'proxid-appshell-v5';
 var APP_SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -11,8 +11,54 @@ var APP_SHELL_ASSETS = [
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/pwa-maskable-512x512.png',
+  '/badge-96x96.png',
+  '/badge-72x72.png',
+  '/banners/proxid-notification-banner.png',
   '/brands/concordium.svg'
 ];
+
+// Why IndexedDB instead of localStorage?
+// Service Workers execute in a ServiceWorkerGlobalScope off the main browser thread.
+// The W3C Web Storage specification (localStorage and sessionStorage) is entirely
+// synchronous and blocking, and is therefore strictly prohibited in Service Worker contexts.
+// IndexedDB is asynchronous, non-blocking, and accessible to both Window and ServiceWorker scopes.
+function getStoredAuthToken() {
+  return new Promise(function(resolve) {
+    if (typeof indexedDB === 'undefined') {
+      return resolve(null);
+    }
+    try {
+      var req = indexedDB.open('proxid_auth', 1);
+      req.onupgradeneeded = function(e) {
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains('auth')) {
+          db.createObjectStore('auth');
+        }
+      };
+      req.onsuccess = function(e) {
+        var db = e.target.result;
+        try {
+          var tx = db.transaction('auth', 'readonly');
+          var store = tx.objectStore('auth');
+          var getReq = store.get('session_token');
+          getReq.onsuccess = function() {
+            resolve(getReq.result || null);
+          };
+          getReq.onerror = function() {
+            resolve(null);
+          };
+        } catch (err) {
+          resolve(null);
+        }
+      };
+      req.onerror = function() {
+        resolve(null);
+      };
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -158,10 +204,12 @@ self.addEventListener('push', (event) => {
     data = { title: 'ProxID Alert', message: event.data.text() };
   }
 
+  var origin = self.location.origin;
   var title = data.title || 'ProxID';
   var message = data.body || data.message || 'New update from your ProxID agent';
-  var icon = data.icon || '/icon.png';
-  var badge = data.badge || '/icon.png';
+  var icon = data.icon ? new URL(data.icon, origin).href : new URL('/pwa-192x192.png', origin).href;
+  var badge = data.badge ? new URL(data.badge, origin).href : new URL('/badge-96x96.png', origin).href;
+  var image = data.image ? new URL(data.image, origin).href : new URL('/banners/proxid-notification-banner.png', origin).href;
   var link = data.link || data.url || '/agent';
 
   var actions = [];
@@ -171,15 +219,20 @@ self.addEventListener('push', (event) => {
         action: act.action || act.kind || act.id || 'open',
         title: act.title || act.label || 'View',
         link: act.link || act.url || '',
+        command: act.command || '',
         type: act.type || undefined,
+        endpoint: act.endpoint || undefined,
+        method: act.method || undefined,
+        payload: act.payload || undefined,
+        successMessage: act.successMessage || undefined,
         placeholder: act.placeholder || undefined
       };
     });
   }
 
-  // Ensure an inline text reply action is always present so the user can type back directly
+  // Only attach inline reply if explicitly permitted and actions are active
   var hasReply = actions.some(function(a) { return a.action === 'reply'; });
-  if (!hasReply) {
+  if (!hasReply && (data.allow_reply || (actions.length > 0 && (data.type === 'agent' || data.type === 'message')))) {
     actions.push({
       action: 'reply',
       type: 'text',
@@ -192,13 +245,21 @@ self.addEventListener('push', (event) => {
     body: message,
     icon: icon,
     badge: badge,
+    image: image,
     data: {
       link: link,
-      actions: actions
+      actions: actions,
+      image: image,
+      job_id: data.job_id || undefined,
+      job_title: data.job_title || undefined,
+      notification_id: data.notification_id || undefined,
+      receipt_id: data.receipt_id || undefined,
+      amount: data.amount || undefined
     },
     actions: actions,
     tag: data.tag || 'proxid-notification',
-    renotify: true
+    renotify: true,
+    vibrate: [100, 50, 100]
   };
 
   event.waitUntil(
@@ -208,6 +269,7 @@ self.addEventListener('push', (event) => {
         title: title,
         body: message,
         tag: options.tag,
+        image: image,
         open_windows_count: clientList.length,
         delivered_with_tab_closed: clientList.length === 0,
         timestamp: new Date().toISOString()
@@ -221,60 +283,273 @@ self.addEventListener('push', (event) => {
   );
 });
 
+function handleExecuteAction(event, actionId, matchedAction, data) {
+  return getStoredAuthToken().then(function(token) {
+    if (!token) {
+      return self.registration.showNotification('Authentication Required', {
+        body: 'Sign in to ProxID to complete this action.',
+        icon: new URL('/pwa-192x192.png', self.location.origin).href,
+        badge: new URL('/badge-96x96.png', self.location.origin).href,
+        actions: [{ action: 'open', title: 'Sign In', link: '/login' }],
+        data: { link: '/login' }
+      });
+    }
+
+    var endpoint = (matchedAction && matchedAction.endpoint) || '';
+    var method = (matchedAction && matchedAction.method) || 'POST';
+    var payload = (matchedAction && matchedAction.payload) || {};
+    var actionTitle = (matchedAction && matchedAction.title) || actionId;
+    var successMsg = (matchedAction && matchedAction.successMessage) || ('Completed: ' + actionTitle);
+
+    if (!endpoint) {
+      if (actionId.indexOf('apply') !== -1 && (data.job_id || (matchedAction && matchedAction.job_id))) {
+        var jid = data.job_id || matchedAction.job_id;
+        endpoint = '/api/v1/jobs/' + jid + '/apply';
+        method = 'POST';
+        payload = {};
+        successMsg = data.job_title ? ('Applied to ' + data.job_title) : 'Application submitted successfully';
+      } else if (actionId.indexOf('dismiss') !== -1 || actionId.indexOf('mark_read') !== -1) {
+        if (data.notification_id) {
+          endpoint = '/api/v1/notifications/' + data.notification_id + '/read';
+          method = 'PATCH';
+          successMsg = 'Notification dismissed';
+        } else {
+          return Promise.resolve();
+        }
+      } else if (actionId.indexOf('approve') !== -1 && (data.receipt_id || (matchedAction && matchedAction.receipt_id))) {
+        endpoint = '/api/v1/payments/x402/settle';
+        method = 'POST';
+        payload = { receipt_id: data.receipt_id || matchedAction.receipt_id };
+        successMsg = data.amount ? ('Payment approved (' + data.amount + ')') : 'Payment approved';
+      } else if (actionId.indexOf('decline') !== -1) {
+        if (data.notification_id) {
+          endpoint = '/api/v1/notifications/' + data.notification_id + '/read';
+          method = 'PATCH';
+        }
+        successMsg = 'Payment declined';
+      } else if (actionId.indexOf('remind') !== -1) {
+        endpoint = '/api/v1/agent/run';
+        method = 'POST';
+        payload = { command: 'Remind milestone for ' + (data.job_title || 'job') };
+        successMsg = 'Reminder sent for milestone';
+      } else {
+        endpoint = '/api/v1/agent/run';
+        method = 'POST';
+        payload = { command: actionTitle };
+        successMsg = 'Action completed: ' + actionTitle;
+      }
+    }
+
+    var fetchUrl = new URL(endpoint, self.location.origin).href;
+    var headers = {
+      'Authorization': 'Bearer ' + token,
+      'Accept': 'application/json'
+    };
+    var fetchOptions = {
+      method: method,
+      headers: headers
+    };
+    if (method !== 'GET' && method !== 'HEAD') {
+      headers['Content-Type'] = 'application/json';
+      fetchOptions.body = JSON.stringify(payload);
+    }
+
+    return fetch(fetchUrl, fetchOptions).then(function(res) {
+      if (res.ok) {
+        return self.registration.showNotification('Action Confirmed', {
+          body: successMsg,
+          icon: new URL('/pwa-192x192.png', self.location.origin).href,
+          badge: new URL('/badge-96x96.png', self.location.origin).href,
+          tag: 'confirm-' + Date.now(),
+          actions: []
+        });
+      } else {
+        return res.json().catch(function() { return {}; }).then(function(errBody) {
+          var failReason = errBody.detail || errBody.message || ('Server error (' + res.status + ')');
+          return self.registration.showNotification('Action Failed', {
+            body: failReason,
+            icon: new URL('/pwa-192x192.png', self.location.origin).href,
+            badge: new URL('/badge-96x96.png', self.location.origin).href,
+            tag: 'retry-' + Date.now(),
+            actions: [
+              {
+                action: actionId,
+                title: 'Retry',
+                type: 'execute'
+              }
+            ],
+            data: data
+          });
+        });
+      }
+    }).catch(function(err) {
+      return self.registration.showNotification('Network Failure', {
+        body: err.message || 'Could not reach ProxID server',
+        icon: new URL('/pwa-192x192.png', self.location.origin).href,
+        badge: new URL('/badge-96x96.png', self.location.origin).href,
+        tag: 'retry-' + Date.now(),
+        actions: [
+          {
+            action: actionId,
+            title: 'Retry',
+            type: 'execute'
+          }
+        ],
+        data: data
+      });
+    });
+  });
+}
+
+function handleInlineReply(event, replyText, data) {
+  return getStoredAuthToken().then(function(token) {
+    if (!token) {
+      return self.registration.showNotification('Authentication Required', {
+        body: 'Sign in to ProxID to chat with proxidAI.',
+        icon: new URL('/pwa-192x192.png', self.location.origin).href,
+        badge: new URL('/badge-96x96.png', self.location.origin).href,
+        actions: [{ action: 'open', title: 'Sign In', link: '/login' }],
+        data: { link: '/login' }
+      });
+    }
+
+    var agentUrl = new URL('/api/v1/agent/run', self.location.origin).href;
+    return fetch(agentUrl, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({ command: replyText })
+    }).then(function(res) {
+      if (res.ok) {
+        return res.json();
+      }
+      throw new Error('Agent failed to respond (' + res.status + ')');
+    }).then(function(agentOut) {
+      // Inline reply round trip: resolves first notification into a second follow-up notification
+      // with agent reasoning and a single 'View' action, keeping the PWA in the background.
+      var fullReply = (agentOut && agentOut.reply) ? agentOut.reply : 'Ready to help with verified work.';
+      var cleanSummary = fullReply.replace(/[\n\r]+/g, ' ').trim();
+      if (cleanSummary.length > 160) {
+        cleanSummary = cleanSummary.slice(0, 157) + '...';
+      }
+
+      return self.registration.showNotification('proxidAI', {
+        body: cleanSummary,
+        icon: new URL('/pwa-192x192.png', self.location.origin).href,
+        badge: new URL('/badge-96x96.png', self.location.origin).href,
+        image: new URL('/banners/proxid-notification-banner.png', self.location.origin).href,
+        tag: 'agent-reply-' + Date.now(),
+        actions: [
+          {
+            action: 'open',
+            title: 'View',
+            link: '/agent'
+          }
+        ],
+        data: {
+          link: '/agent'
+        }
+      });
+    }).catch(function(err) {
+      return self.registration.showNotification('proxidAI', {
+        body: 'Unable to process reply: ' + (err.message || 'Offline'),
+        icon: new URL('/pwa-192x192.png', self.location.origin).href,
+        badge: new URL('/badge-96x96.png', self.location.origin).href,
+        tag: 'agent-error-' + Date.now(),
+        actions: [
+          {
+            action: 'open',
+            title: 'Open',
+            link: '/agent'
+          }
+        ],
+        data: { link: '/agent' }
+      });
+    });
+  });
+}
+
+function handleOpenAction(event, matchedAction, data) {
+  var targetUrl = (matchedAction && matchedAction.link) || data.link || '/agent';
+  if (matchedAction && matchedAction.command) {
+    targetUrl = '/agent?ask=' + encodeURIComponent(matchedAction.command);
+  }
+  var absoluteTargetUrl = new URL(targetUrl, self.location.origin).href;
+
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
+    for (var i = 0; i < clientList.length; i++) {
+      var client = clientList[i];
+      if ('focus' in client) {
+        if (client.navigate) {
+          client.navigate(absoluteTargetUrl);
+        }
+        return client.focus();
+      }
+    }
+    if (self.clients.openWindow) {
+      return self.clients.openWindow(absoluteTargetUrl);
+    }
+  });
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   var data = event.notification.data || {};
-  var targetUrl = data.link || '/agent';
   var replyText = event.reply ? String(event.reply).trim() : '';
 
+  // 1. Inline Reply: reaches the agent without opening the app
   if (replyText) {
-    targetUrl = '/agent?ask=' + encodeURIComponent(replyText);
-  } else if (event.action) {
-    if (event.action === 'reply') {
-      targetUrl = '/agent?listen=1';
-    } else if (event.action === 'apply') {
-      targetUrl = '/jobs';
-    } else if (event.action === 'approve') {
-      targetUrl = '/agent';
-    } else if (event.action.indexOf('agent:prompt:') === 0) {
-      var promptText = event.action.slice(13);
-      targetUrl = '/agent?ask=' + encodeURIComponent(promptText);
-    } else if (event.action.indexOf('agent:navigate:') === 0) {
-      targetUrl = event.action.slice(15) || '/agent';
-    } else if (data.actions && Array.isArray(data.actions)) {
-      for (var i = 0; i < data.actions.length; i++) {
-        var a = data.actions[i];
-        if (a.action === event.action && a.link) {
-          targetUrl = a.link;
-          break;
-        }
+    event.waitUntil(handleInlineReply(event, replyText, data));
+    return;
+  }
+
+  // 2. Action Buttons or Notification Body Click
+  var actionId = event.action || 'open';
+  var matchedAction = null;
+  if (data.actions && Array.isArray(data.actions)) {
+    for (var i = 0; i < data.actions.length; i++) {
+      if (data.actions[i].action === actionId) {
+        matchedAction = data.actions[i];
+        break;
       }
     }
   }
 
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
-      for (var i = 0; i < clientList.length; i++) {
-        var client = clientList[i];
-        if ('focus' in client) {
-          if (replyText) {
-            try {
-              client.postMessage({
-                type: 'PROXID_AGENT_ASK',
-                command: replyText
-              });
-            } catch (err) {}
-          }
-          if (client.navigate) {
-            client.navigate(targetUrl);
-          }
-          return client.focus();
+  // Classify action: EXECUTE vs OPEN
+  var isExecute = false;
+  if (matchedAction) {
+    if (matchedAction.kind === 'execute' || matchedAction.type === 'execute') {
+      isExecute = true;
+    } else if (matchedAction.kind === 'open' || matchedAction.kind === 'navigate' || matchedAction.type === 'open') {
+      isExecute = false;
+    } else {
+      var execVerbs = ['apply', 'approve', 'decline', 'dismiss', 'mark_read', 'accept_match', 'confirm_payment', 'remind'];
+      for (var v = 0; v < execVerbs.length; v++) {
+        if (actionId.toLowerCase().indexOf(execVerbs[v]) !== -1) {
+          isExecute = true;
+          break;
         }
       }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
+    }
+  } else {
+    var execVerbs = ['apply', 'approve', 'decline', 'dismiss', 'mark_read', 'accept_match', 'confirm_payment', 'remind'];
+    for (var v = 0; v < execVerbs.length; v++) {
+      if (actionId.toLowerCase().indexOf(execVerbs[v]) !== -1) {
+        isExecute = true;
+        break;
       }
-    })
-  );
+    }
+  }
+
+  if (isExecute) {
+    event.waitUntil(handleExecuteAction(event, actionId, matchedAction, data));
+    return;
+  }
+
+  // 3. OPEN action: focus the PWA if running, otherwise open it
+  event.waitUntil(handleOpenAction(event, matchedAction, data));
 });

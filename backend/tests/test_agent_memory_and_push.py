@@ -198,6 +198,7 @@ async def test_dispatch_notification_clean_title_and_actions() -> None:
             link="/agent",
             type="agent",
             actions=[{"action": "reply", "title": "Reply", "type": "text"}],
+            image=None,
         )
 
 

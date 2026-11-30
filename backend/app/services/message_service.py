@@ -87,6 +87,44 @@ class MessageService:
             actor_id=actor.id,
             detail={"author_kind": author_kind, "length": len(cleaned)},
         )
+
+        try:
+            from ..core.config import get_settings
+            from .notification_service import dispatch_notification
+
+            recipient_id = job.provider_id if actor.id == job.client_id else job.client_id
+            if recipient_id:
+                reply_title = f"{actor.display_name} Replied"[:32]
+                reply_body = cleaned.replace("\n", " ").strip()
+                if len(reply_body) > 120:
+                    reply_body = reply_body[:117] + "..."
+                actions = [
+                    {
+                        "action": "reply",
+                        "title": "Reply",
+                        "type": "text",
+                        "placeholder": f"Reply to {actor.display_name}...",
+                    },
+                    {
+                        "action": "open",
+                        "title": "Open",
+                        "type": "open",
+                        "link": f"/jobs/{job.id}",
+                    },
+                ]
+                await dispatch_notification(
+                    db,
+                    get_settings(),
+                    user_id=recipient_id,
+                    title=reply_title,
+                    message=reply_body,
+                    link=f"/jobs/{job.id}",
+                    type="message",
+                    actions=actions,
+                )
+        except Exception:
+            pass
+
         return MessageOut(
             id=message.id,
             job_id=message.job_id,

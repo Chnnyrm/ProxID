@@ -218,17 +218,24 @@ class JobService:
 
             for provider_id, listing in provider_listings.items():
                 distance_km = 2.5
-                title = f"New Job: {job.title}"
-                msg = (
-                    f"{job.title}, NGN {float(job.price):,.0f}, {distance_km}km from your listing. "
-                    f"{client.display_name} is {client_verified_str}."
-                )
+                title = "Work Match Nearby"
+                msg = f"{client.display_name} posted: {job.title} ({float(job.price):,.0f} CCD)"
                 actions = [
                     {
                         "action": "apply",
                         "title": "Apply",
+                        "type": "execute",
                         "job_id": str(job.id),
-                    }
+                        "endpoint": f"/api/v1/jobs/{job.id}/apply",
+                        "method": "POST",
+                        "successMessage": f"Applied to {job.title}",
+                    },
+                    {
+                        "action": "dismiss",
+                        "title": "Dismiss",
+                        "type": "execute",
+                        "successMessage": "Match dismissed",
+                    },
                 ]
 
                 notif, delivery_path, push_delivered = await dispatch_notification(

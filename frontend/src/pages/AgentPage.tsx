@@ -88,9 +88,8 @@ export function AgentPage() {
   const initialCommand = searchParams.get('command')
   const initialListen = searchParams.get('listen')
   const initialAsk = searchParams.get('ask')
-  const handledInitialRef = useRef(false)
+  const pendingCommandRef = useRef<string | null>(initialAsk || initialCommand || null)
   const handledListenRef = useRef(false)
-  const handledAskRef = useRef(false)
 
   const { isSignedIn, isLoading, user } = useAuth()
   const tools = useAgentTools()
@@ -256,9 +255,12 @@ export function AgentPage() {
                   const notifActions: any[] = []
                   if (data.actions && data.actions.length > 0) {
                     const firstAct = data.actions[0]
+                    const actTarget = firstAct.target || firstAct.label || ''
                     notifActions.push({
-                      action: firstAct.kind === 'navigate' ? 'nav:' + (firstAct.target || '') : 'ask:' + (firstAct.label || ''),
+                      action: firstAct.kind === 'navigate' ? 'nav:' + actTarget : 'ask:' + actTarget,
                       title: String(firstAct.label || 'View').slice(0, 24),
+                      link: firstAct.kind === 'navigate' ? actTarget : `/agent?ask=${encodeURIComponent(actTarget)}`,
+                      command: firstAct.kind === 'prompt' ? actTarget : '',
                     })
                   }
                   notifActions.push({
@@ -268,15 +270,18 @@ export function AgentPage() {
                     placeholder: 'Ask proxidAI...',
                   })
 
+                  const origin = window.location.origin
                   reg.showNotification('proxidAI', {
                     body: data.reply.replace(/[\n\r]+/g, ' ').slice(0, 160),
-                    icon: '/icon.png',
-                    badge: '/icon.png',
+                    icon: new URL('/pwa-192x192.png', origin).href,
+                    badge: new URL('/badge-96x96.png', origin).href,
+                    image: new URL('/banners/proxid-notification-banner.png', origin).href,
                     tag: 'agent-reply-' + Date.now(),
                     actions: notifActions,
                     data: {
                       link: '/agent',
                       actions: notifActions,
+                      image: new URL('/banners/proxid-notification-banner.png', origin).href,
                     },
                   } as NotificationOptions)
                 }).catch(() => {})
@@ -411,40 +416,38 @@ export function AgentPage() {
     }
   }, [executeCommand, speechInterim, stopListening])
 
-  // Handle ?ask= URL param on mount (from notification reply or external share)
+  // Handle ?ask= or ?command= URL param on mount (from notification click, action button, or share)
   useEffect(() => {
-    if (initialAsk && initialAsk.trim() && !handledAskRef.current) {
-      handledAskRef.current = true
-      const cmd = initialAsk.trim()
+    if (isLoading) return // Wait for auth bootstrapping to complete!
+    if (pendingCommandRef.current) {
+      const cmd = pendingCommandRef.current
+      pendingCommandRef.current = null
       searchParams.delete('ask')
+      searchParams.delete('command')
       setSearchParams(searchParams, { replace: true })
       executeCommand(cmd)
     }
-  }, [initialAsk, searchParams, setSearchParams, executeCommand])
+  }, [isLoading, searchParams, setSearchParams, executeCommand])
 
   // Listen for background SW messages (e.g. inline reply submitted from notification banner)
   useEffect(() => {
     const handleSwMessage = (e: MessageEvent) => {
       if (e.data && e.data.type === 'PROXID_AGENT_ASK' && e.data.command) {
-        executeCommand(e.data.command)
+        const cmd = String(e.data.command).trim()
+        if (cmd) {
+          if (isLoading) {
+            pendingCommandRef.current = cmd
+          } else {
+            executeCommand(cmd)
+          }
+        }
       }
     }
     navigator.serviceWorker?.addEventListener('message', handleSwMessage)
     return () => {
       navigator.serviceWorker?.removeEventListener('message', handleSwMessage)
     }
-  }, [executeCommand])
-
-  // Handle URL command param on mount
-  useEffect(() => {
-    if (initialCommand && initialCommand.trim() && !handledInitialRef.current) {
-      handledInitialRef.current = true
-      const cmd = initialCommand.trim()
-      searchParams.delete('command')
-      setSearchParams(searchParams, { replace: true })
-      executeCommand(cmd)
-    }
-  }, [initialCommand, searchParams, setSearchParams, executeCommand])
+  }, [isLoading, executeCommand])
 
   // Handle ?listen=1 URL param on mount (PWA shortcut)
   useEffect(() => {
