@@ -20,6 +20,7 @@ from ...deps import (
     get_current_user,
     get_db,
     set_session_cookies,
+    _token_from_request,
     CurrentUser,
 )
 
@@ -171,3 +172,15 @@ async def logout(
     )
     clear_session_cookies(response, container.settings)
     return MessageOnly(message="You are signed out.")
+
+
+@router.get("/token")
+async def get_session_token(
+    request: Request,
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> dict[str, str]:
+    """Return the active session bearer token for service worker storage."""
+    token = _token_from_request(request, container.settings)
+    return {"access_token": token or ""}
+

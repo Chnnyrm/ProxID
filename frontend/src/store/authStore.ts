@@ -8,8 +8,9 @@
 
 import { create } from 'zustand'
 
-import { ApiError } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { authService } from '@/services/authService'
+import { setStoredAuthToken, getStoredAuthToken, clearStoredAuthToken } from '@/lib/authStorage'
 import type { Me } from '@/types/api'
 
 export type AuthStatus = 'loading' | 'signed-out' | 'signed-in'
@@ -52,6 +53,15 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const user = await authService.me()
       set({ user, status: 'signed-in', error: null })
+      const existing = await getStoredAuthToken()
+      if (!existing) {
+        try {
+          const res = await api.get<{ access_token: string }>('/auth/token')
+          if (res.access_token) {
+            await setStoredAuthToken(res.access_token)
+          }
+        } catch {}
+      }
     } catch {
       // A missing or expired session is the ordinary case here, not a failure to report.
       set({ user: null, status: 'signed-out' })
@@ -62,6 +72,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ error: null })
     try {
       const session = await authService.login(email, password)
+      if (session.access_token) {
+        await setStoredAuthToken(session.access_token)
+      }
       set({ user: session.user, status: 'signed-in' })
       return true
     } catch (error) {
@@ -74,6 +87,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ error: null })
     try {
       const session = await authService.register(email, password, displayName)
+      if (session.access_token) {
+        await setStoredAuthToken(session.access_token)
+      }
       set({ user: session.user, status: 'signed-in' })
       return true
     } catch (error) {
@@ -86,6 +102,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ error: null })
     try {
       const session = await authService.google(accessToken)
+      if (session.access_token) {
+        await setStoredAuthToken(session.access_token)
+      }
       set({ user: session.user, status: 'signed-in' })
       return true
     } catch (error) {
@@ -98,6 +117,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ error: null })
     try {
       const session = await authService.demoLogin()
+      if (session.access_token) {
+        await setStoredAuthToken(session.access_token)
+      }
       set({ user: session.user, status: 'signed-in' })
       return true
     } catch (error) {
@@ -133,6 +155,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       await authService.logout()
     } finally {
+      await clearStoredAuthToken()
       // Even a failed call clears the local view: the cookie may be gone already, and
       // leaving a stale name in the header would be a lie.
       set({ user: null, status: 'signed-out', error: null })

@@ -79,6 +79,8 @@ def _enforce_csrf(request: Request, settings: Settings) -> None:
     """
     if request.method in SAFE_METHODS:
         return
+    if request.headers.get("authorization", "").lower().startswith("bearer "):
+        return
     if not request.cookies.get(settings.SESSION_COOKIE_NAME):
         return
     header = request.headers.get(CSRF_HEADER, "")
