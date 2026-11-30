@@ -17,6 +17,7 @@ import { PwaInstallPrompt } from '@/components/PwaInstallPrompt'
 import { RequireAuthModal } from '@/components/RequireAuthModal'
 import VoiceAssistant from '@/components/VoiceAssistant'
 import { registerServiceWorker, syncPushSubscription } from '@/lib/push'
+import { useLocationStore } from '@/store/locationStore'
 import { AgentPage } from '@/pages/AgentPage'
 import { JobDetailPage } from '@/pages/JobDetailPage'
 import { JobRoomPage } from '@/pages/JobRoomPage'
@@ -53,6 +54,7 @@ export function App() {
 
   useEffect(() => {
     void registerServiceWorker()
+    void useLocationStore.getState().syncWithDeviceIfPermitted()
   }, [])
 
   useEffect(() => {

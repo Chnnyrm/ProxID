@@ -46,10 +46,13 @@ export function LocationPromptModal() {
 
     // If user already has coordinates in account
     if (typeof user.latitude === 'number' && typeof user.longitude === 'number') {
-      // Ensure location store has their stored coordinates
-      const currentLoc = useLocationStore.getState().coordinates
-      if (currentLoc.latitude !== user.latitude || currentLoc.longitude !== user.longitude) {
-        setCoordinates({ latitude: user.latitude, longitude: user.longitude }, 'stored')
+      const locState = useLocationStore.getState()
+      // Only set from account if not currently using live device GPS
+      if (locState.source !== 'device') {
+        const currentLoc = locState.coordinates
+        if (currentLoc.latitude !== user.latitude || currentLoc.longitude !== user.longitude) {
+          setCoordinates({ latitude: user.latitude, longitude: user.longitude }, 'stored')
+        }
       }
       setIsOpen(false)
       return
