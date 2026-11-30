@@ -193,7 +193,87 @@ async def _tool_search_providers(context: ToolContext, args: dict[str, Any]) -> 
         "note": (
             "Use post_job to hire one of these providers, or accept_job when a provider replies."
             if cards
-            else "No matching providers found. Try a wider radius or a different word."
+            else (
+                f"No matching active service providers found for '{query or 'this request'}' nearby. "
+                "Proactively recommend posting an open job request with recommended budget "
+                "so local verified tradespeople can see it and apply."
+            )
+        ),
+    }
+
+
+async def _tool_search_jobs(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    """Find open job postings around the user or by keyword for a provider/worker to take."""
+    query = str(args.get("query") or "").strip()
+    radius_km = float(args.get("radius_km") or 10.0)
+    max_price = float(args["max_price"]) if args.get("max_price") is not None else None
+    min_price = float(args["min_price"]) if args.get("min_price") is not None else None
+
+    lat, lon = resolve_coordinates(context, args)
+
+    if lat is not None and lon is not None:
+        if query or min_price is not None or max_price is not None:
+            results = await context.jobs.search(
+                context.db,
+                status="open",
+                category_id=None,
+                search_text=query or None,
+                min_price=min_price,
+                max_price=max_price,
+                latitude=lat,
+                longitude=lon,
+                radius_km=radius_km,
+                sort_by="distance",
+                limit=MAX_RESULTS,
+                offset=0,
+                actor=context.user,
+            )
+        else:
+            results = await context.jobs.list_open_nearby(
+                context.db,
+                latitude=lat,
+                longitude=lon,
+                radius_km=radius_km,
+                exclude_user_id=context.user.id,
+                category_id=None,
+                limit=MAX_RESULTS,
+                offset=0,
+                actor=context.user,
+            )
+    elif query or min_price is not None or max_price is not None:
+        results = await context.jobs.search(
+            context.db,
+            status="open",
+            category_id=None,
+            search_text=query or None,
+            min_price=min_price,
+            max_price=max_price,
+            latitude=None,
+            longitude=None,
+            radius_km=radius_km,
+            sort_by="newest",
+            limit=MAX_RESULTS,
+            offset=0,
+            actor=context.user,
+        )
+    else:
+        results = await context.jobs.browse(
+            context.db,
+            limit=MAX_RESULTS,
+            offset=0,
+            actor=context.user,
+        )
+
+    cards = [_job_card(j) for j in results[:MAX_RESULTS]]
+    return {
+        "ok": True,
+        "count": len(cards),
+        "results": cards,
+        "coordinates_used": {"latitude": lat, "longitude": lon} if lat is not None else None,
+        "note": (
+            "Use apply_job to apply for one of these open listings."
+            if cards
+            else "No open jobs found matching this criteria. Try a wider radius or different search query."
         ),
     }
 
@@ -895,6 +975,26 @@ _TOOL_TABLE: dict[str, dict[str, Any]] = {
         "handler": _tool_search_providers,
         "read_only": True,
     },
+    "search_jobs": {
+        "description": (
+            "Find open job postings around the user or by keyword for a provider/worker to take. "
+            "Pass query keyword or latitude/longitude to rank by distance."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Keyword to match job title or category."},
+                "latitude": {"type": "number", "description": "Latitude to search around."},
+                "longitude": {"type": "number", "description": "Longitude to search around."},
+                "radius_km": {"type": "number", "description": "Search radius in kilometres. Default 10."},
+                "min_price": {"type": "number", "description": "Minimum budget."},
+                "max_price": {"type": "number", "description": "Maximum budget."},
+            },
+            "required": [],
+        },
+        "handler": _tool_search_jobs,
+        "read_only": True,
+    },
     "get_provider_reputation": {
         "description": (
             "Look up a provider's trust record before hiring: whether their human proof "
@@ -1170,6 +1270,8 @@ def summarise_step(name: str, result: dict[str, Any]) -> str:
         return f"{name} could not run: {result.get('error')}"
     if name == "search_providers":
         return f"found {result.get('count', 0)} provider(s)"
+    if name == "search_jobs":
+        return f"found {result.get('count', 0)} open job(s)"
     if name == "get_provider_reputation":
         provider = result.get("provider") or {}
         return f"checked {provider.get('display_name') or 'a provider'}"

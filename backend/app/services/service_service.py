@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..core.config import Settings
 from ..core.errors import AuthorizationError, NotFoundError, ValidationError
 from ..core.geo import extract_coordinates
+from ..core.logging import get_logger
 from ..crud import category as category_crud
 from ..crud import job as job_crud
 from ..crud import service as service_crud
@@ -19,6 +22,8 @@ from ..crud import user as user_crud
 from ..models.service import ServiceListing
 from ..models.user import User
 from ..schemas.service import ServiceCreate, ServiceOut, ServiceUpdate
+
+logger = get_logger("service")
 
 #: Default reach of a listing: a provider will travel five kilometres.
 DEFAULT_RADIUS_KM = 5.0
@@ -79,6 +84,9 @@ def to_service_out(
 class ServiceListingService:
     """The use cases around what a provider offers."""
 
+    def __init__(self, settings: Settings | None = None) -> None:
+        self._settings = settings or Settings()
+
     def require_provider_role(self, actor: User) -> None:
         """Only someone who offers work may publish a listing."""
         if actor.role not in ("provider", "both"):
@@ -87,6 +95,101 @@ class ServiceListingService:
                 operation="create_listing",
                 external_message="Switch your account to offering services before publishing a listing.",
             )
+
+    async def _match_and_notify_open_jobs(
+        self,
+        db: AsyncSession,
+        listing: ServiceListing,
+        provider: User,
+        category_name: str | None = None,
+    ) -> None:
+        """Find open jobs matching this newly published service and notify job posters."""
+        try:
+            from ..crud import agent_conversation as agent_conversation_crud
+            from ..models.job import Job
+            from .notification_service import dispatch_notification
+
+            stmt = select(Job).where(
+                Job.status == "open",
+                Job.client_id != provider.id,
+            )
+            if listing.category_id is not None:
+                stmt = stmt.where(Job.category_id == listing.category_id)
+            res = await db.execute(stmt)
+            open_jobs = list(res.scalars().all())
+            if not open_jobs:
+                return
+
+            provider_verified_str = "verified" if provider.concordium_verified else "registered"
+
+            notified_clients: set[uuid.UUID] = set()
+            for job in open_jobs[:5]:
+                if job.client_id in notified_clients:
+                    continue
+                notified_clients.add(job.client_id)
+
+                title = f"Provider Match: {listing.title}"
+                msg = (
+                    f"{provider.display_name} ({provider_verified_str}) just published a matching service "
+                    f"'{listing.title}' for your open job '{job.title}'."
+                )
+                actions = [
+                    {
+                        "action": f"agent:hire:{listing.id}",
+                        "title": f"Hire {provider.display_name}"[:24],
+                        "link": f"/services/{listing.id}",
+                    },
+                    {
+                        "action": "reply",
+                        "title": "Reply",
+                        "type": "text",
+                        "placeholder": "Ask proxidAI...",
+                    },
+                ]
+
+                await dispatch_notification(
+                    db,
+                    self._settings,
+                    user_id=job.client_id,
+                    title=title,
+                    message=msg,
+                    link=f"/services/{listing.id}",
+                    type="service_match",
+                    actions=actions,
+                )
+
+                conv = await agent_conversation_crud.get_or_create_conversation(
+                    db, job.client_id, is_demo=job.is_demo
+                )
+                turn_content = (
+                    f"A new {provider_verified_str} provider listing matches your open job '{job.title}': "
+                    f"{listing.title} by {provider.display_name} (from NGN {float(listing.price):,.0f})."
+                )
+                turn_actions = [
+                    {
+                        "id": f"hire-provider-{listing.id}",
+                        "kind": "prompt",
+                        "label": f"Hire {provider.display_name} // NGN {float(listing.price):,.0f}",
+                        "target": f"hire provider {provider.display_name} for my job {job.title}",
+                    },
+                    {
+                        "id": f"view-service-{listing.id}",
+                        "kind": "navigate",
+                        "label": f"View {listing.title[:20]}",
+                        "target": f"/services/{listing.id}",
+                    },
+                ]
+                await agent_conversation_crud.add_turn(
+                    db,
+                    conv.id,
+                    job.client_id,
+                    role="assistant",
+                    content=turn_content,
+                    actions=turn_actions,
+                    is_demo=job.is_demo,
+                )
+        except Exception as exc:
+            logger.warning("match and notify open jobs failed", extra={"error": str(exc)})
 
     async def create_listing(
         self, db: AsyncSession, actor: User, payload: ServiceCreate
@@ -128,10 +231,12 @@ class ServiceListingService:
         category_names = await category_crud.names_by_ids(
             db, [payload.category_id] if payload.category_id else []
         )
+        cat_name = category_names.get(payload.category_id) if payload.category_id else None
+        await self._match_and_notify_open_jobs(db, listing, actor, cat_name)
         return to_service_out(
             listing,
             provider=actor,
-            category_name=category_names.get(payload.category_id) if payload.category_id else None,
+            category_name=cat_name,
         )
 
     async def update_listing(
