@@ -92,7 +92,7 @@ export function AgentPage() {
   const handledListenRef = useRef(false)
   const handledAskRef = useRef(false)
 
-  const { isSignedIn, user } = useAuth()
+  const { isSignedIn, isLoading, user } = useAuth()
   const tools = useAgentTools()
   const card = useAgentCard(isSignedIn)
   const identity = useAgentIdentity(isSignedIn)
@@ -448,6 +448,7 @@ export function AgentPage() {
 
   // Handle ?listen=1 URL param on mount (PWA shortcut)
   useEffect(() => {
+    if (isLoading) return
     if (initialListen === '1' && !handledListenRef.current) {
       handledListenRef.current = true
       searchParams.delete('listen')
@@ -462,7 +463,7 @@ export function AgentPage() {
         startListening()
       }
     }
-  }, [initialListen, searchParams, setSearchParams, startListening, isSignedIn])
+  }, [isLoading, initialListen, searchParams, setSearchParams, startListening, isSignedIn])
 
   const toggleMic = () => {
     if (!isSignedIn) {

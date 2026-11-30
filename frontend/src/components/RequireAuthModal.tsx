@@ -14,16 +14,27 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { X, LogIn, UserPlus } from 'lucide-react'
 
 import { useAuthNudgeStore } from '@/store/authNudgeStore'
+import { useAuthStore } from '@/store/authStore'
 import { AuthDialog } from '@/components/AuthDialog'
 import { TradespersonIllustration } from '@/components/illustrations/CartoonIllustrations'
 
 export function RequireAuthModal() {
   const { isOpen, action, closeNudge } = useAuthNudgeStore()
+  const status = useAuthStore((state) => state.status)
   const [authDialogOpen, setAuthDialogOpen] = useState(false)
   const [authDialogTab, setAuthDialogTab] = useState<'login' | 'register'>('login')
 
+  // Auto-close nudge if the user is already signed in or transitions to signed-in
+  useEffect(() => {
+    if (status === 'signed-in' && isOpen) {
+      closeNudge()
+    }
+  }, [status, isOpen, closeNudge])
+
   useEffect(() => {
     const handleEvent = (e: Event) => {
+      const currentStatus = useAuthStore.getState().status
+      if (currentStatus === 'signed-in') return
       const customEvent = e as CustomEvent<{ action?: string }>
       useAuthNudgeStore.getState().openNudge(customEvent.detail?.action || 'continue with this action')
     }
