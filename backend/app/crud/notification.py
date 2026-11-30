@@ -88,6 +88,7 @@ async def send_web_push(
     type: str = "system",
     tag: str | None = None,
     actions: list[dict[str, Any]] | None = None,
+    image: str | None = None,
 ) -> bool:
     """Send web push notifications to all registered devices of a user."""
     if not settings.VAPID_PRIVATE_KEY or not settings.VAPID_PUBLIC_KEY:
@@ -105,8 +106,9 @@ async def send_web_push(
         "body": message,
         "url": link or "/",
         "type": type,
-        "icon": "/icon.png",
-        "badge": "/icon.png",
+        "icon": "/pwa-192x192.png",
+        "badge": "/badge-96x96.png",
+        "image": image or "/banners/proxid-notification-banner.png",
         "vibrate": [100, 50, 100],
         "timestamp": int(time.time() * 1000),
     }

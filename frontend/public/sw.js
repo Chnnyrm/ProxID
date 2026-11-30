@@ -1,7 +1,7 @@
 // Service Worker for ProxID Push Notifications and Offline Shell
 // Pure ASCII only.
 
-var CACHE_NAME = 'proxid-appshell-v3';
+var CACHE_NAME = 'proxid-appshell-v4';
 var APP_SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -11,6 +11,9 @@ var APP_SHELL_ASSETS = [
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/pwa-maskable-512x512.png',
+  '/badge-96x96.png',
+  '/badge-72x72.png',
+  '/banners/proxid-notification-banner.png',
   '/brands/concordium.svg'
 ];
 
@@ -158,10 +161,12 @@ self.addEventListener('push', (event) => {
     data = { title: 'ProxID Alert', message: event.data.text() };
   }
 
+  var origin = self.location.origin;
   var title = data.title || 'ProxID';
   var message = data.body || data.message || 'New update from your ProxID agent';
-  var icon = data.icon || '/icon.png';
-  var badge = data.badge || '/icon.png';
+  var icon = data.icon ? new URL(data.icon, origin).href : new URL('/pwa-192x192.png', origin).href;
+  var badge = data.badge ? new URL(data.badge, origin).href : new URL('/badge-96x96.png', origin).href;
+  var image = data.image ? new URL(data.image, origin).href : new URL('/banners/proxid-notification-banner.png', origin).href;
   var link = data.link || data.url || '/agent';
 
   var actions = [];
@@ -171,6 +176,7 @@ self.addEventListener('push', (event) => {
         action: act.action || act.kind || act.id || 'open',
         title: act.title || act.label || 'View',
         link: act.link || act.url || '',
+        command: act.command || '',
         type: act.type || undefined,
         placeholder: act.placeholder || undefined
       };
@@ -192,13 +198,16 @@ self.addEventListener('push', (event) => {
     body: message,
     icon: icon,
     badge: badge,
+    image: image,
     data: {
       link: link,
-      actions: actions
+      actions: actions,
+      image: image
     },
     actions: actions,
     tag: data.tag || 'proxid-notification',
-    renotify: true
+    renotify: true,
+    vibrate: [100, 50, 100]
   };
 
   event.waitUntil(
@@ -208,6 +217,7 @@ self.addEventListener('push', (event) => {
         title: title,
         body: message,
         tag: options.tag,
+        image: image,
         open_windows_count: clientList.length,
         delivered_with_tab_closed: clientList.length === 0,
         timestamp: new Date().toISOString()
@@ -231,49 +241,71 @@ self.addEventListener('notificationclick', (event) => {
   if (replyText) {
     targetUrl = '/agent?ask=' + encodeURIComponent(replyText);
   } else if (event.action) {
-    if (event.action === 'reply') {
-      targetUrl = '/agent?listen=1';
-    } else if (event.action === 'apply') {
-      targetUrl = '/jobs';
-    } else if (event.action === 'approve') {
-      targetUrl = '/agent';
-    } else if (event.action.indexOf('agent:prompt:') === 0) {
-      var promptText = event.action.slice(13);
-      targetUrl = '/agent?ask=' + encodeURIComponent(promptText);
-    } else if (event.action.indexOf('agent:navigate:') === 0) {
-      targetUrl = event.action.slice(15) || '/agent';
-    } else if (data.actions && Array.isArray(data.actions)) {
+    var matched = false;
+    if (data.actions && Array.isArray(data.actions)) {
       for (var i = 0; i < data.actions.length; i++) {
         var a = data.actions[i];
-        if (a.action === event.action && a.link) {
-          targetUrl = a.link;
+        if (a.action === event.action) {
+          if (a.link) {
+            targetUrl = a.link;
+            matched = true;
+          } else if (a.command) {
+            targetUrl = '/agent?ask=' + encodeURIComponent(a.command);
+            matched = true;
+          }
           break;
         }
       }
     }
+
+    if (!matched) {
+      if (event.action === 'reply') {
+        targetUrl = '/agent?listen=1';
+      } else if (event.action === 'apply') {
+        targetUrl = '/jobs';
+      } else if (event.action === 'approve') {
+        targetUrl = '/agent';
+      } else if (event.action.indexOf('agent:prompt:') === 0) {
+        var promptText = event.action.slice(13);
+        targetUrl = '/agent?ask=' + encodeURIComponent(promptText);
+      } else if (event.action.indexOf('agent:navigate:') === 0) {
+        targetUrl = event.action.slice(15) || '/agent';
+      }
+    }
   }
+
+  // Ensure targetUrl is a fully-qualified absolute URL within the PWA scope.
+  // When clients.openWindow receives a URL matching the WebAPK scope, Android
+  // launches the installed PWA rather than delegating to the browser tab.
+  var absoluteTargetUrl = new URL(targetUrl, self.location.origin).href;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
       for (var i = 0; i < clientList.length; i++) {
         var client = clientList[i];
         if ('focus' in client) {
-          if (replyText) {
+          var askCommand = replyText;
+          if (!askCommand && targetUrl.indexOf('/agent?ask=') === 0) {
+            try {
+              askCommand = decodeURIComponent(targetUrl.slice(11));
+            } catch (err) {}
+          }
+          if (askCommand) {
             try {
               client.postMessage({
                 type: 'PROXID_AGENT_ASK',
-                command: replyText
+                command: askCommand
               });
             } catch (err) {}
           }
           if (client.navigate) {
-            client.navigate(targetUrl);
+            client.navigate(absoluteTargetUrl);
           }
           return client.focus();
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
+        return self.clients.openWindow(absoluteTargetUrl);
       }
     })
   );

@@ -54,11 +54,14 @@ async def run(
             act_label = act.get("label") or act.get("title") or "View"
             act_kind = act.get("kind") or "prompt"
             target = act.get("target") or act.get("link") or "/agent"
+            command_text = target if act_kind == "prompt" else act_label
+            action_link = target if act_kind == "navigate" else f"/agent?ask={command_text}"
             push_actions.append(
                 {
                     "action": f"agent:{act_kind}:{act_id}",
                     "title": str(act_label)[:24],
-                    "link": target if act_kind == "navigate" else f"/agent?ask={act_label}",
+                    "link": action_link,
+                    "command": command_text if act_kind == "prompt" else "",
                 }
             )
 
@@ -75,6 +78,7 @@ async def run(
             link="/agent",
             type="agent",
             actions=push_actions,
+            image="/banners/proxid-notification-banner.png",
         )
     except Exception:
         pass

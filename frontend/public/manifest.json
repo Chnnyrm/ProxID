@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "ProxID",
   "short_name": "ProxID",
   "description": "Verified local work, nearby on Concordium",
@@ -9,6 +10,18 @@
   "lang": "en",
   "scope": "/",
   "icons": [
+    {
+      "src": "/badge-96x96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "badge"
+    },
+    {
+      "src": "/badge-72x72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "badge"
+    },
     {
       "src": "/pwa-192x192.png",
       "sizes": "192x192",
