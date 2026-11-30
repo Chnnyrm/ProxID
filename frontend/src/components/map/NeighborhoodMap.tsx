@@ -167,7 +167,7 @@ function MapMarkersAndClusters({
           latitude: avgLat,
           longitude: avgLng,
           count: group.length,
-          dimmed: !anyInside,
+          dimmed: false,
           isJob: allJobs,
         })
       }
@@ -207,7 +207,7 @@ function MapMarkersAndClusters({
               price: point.price,
               avatarUrl: point.avatarUrl,
               verified: point.verified,
-              dimmed: point.isInsideRadius === false,
+              dimmed: false,
             },
             point.id === selectedId,
           )}

@@ -89,7 +89,7 @@ export function createPinIcon(point: PinData, active: boolean): L.DivIcon {
     : ''
 
   const html = `
-    <div class="proxid-pin-wrapper ${active ? 'z-50' : ''}" style="position:relative;width:36px;height:46px;transform-origin:50% 100%;${point.dimmed ? 'opacity:0.55;filter:saturate(70%);' : ''}">
+    <div class="proxid-pin-wrapper ${active ? 'z-50' : ''}" style="position:relative;width:36px;height:46px;transform-origin:50% 100%;">
       ${halo}
       <!-- Round Head -->
       <div style="
@@ -148,16 +148,15 @@ export function createPinIcon(point: PinData, active: boolean): L.DivIcon {
   })
 }
 
-export function createClusterIcon(count: number, dimmed = false, isJob = false): L.DivIcon {
+export function createClusterIcon(count: number, _dimmed = false, isJob = false): L.DivIcon {
   const bg = isJob ? '#FC75B4' : '#474329'
-  const opacity = dimmed ? '0.6' : '1'
   const html = `
     <div style="
       width: 38px;
       height: 38px;
       border-radius: 9999px;
       background: ${bg};
-      opacity: ${opacity};
+      opacity: 1;
       border: 2.5px solid #FAF4ED;
       color: #FAF4ED;
       display: flex;

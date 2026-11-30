@@ -163,3 +163,97 @@ def test_parse_and_sanitize_buttons_marker() -> None:
     for a in actions:
         assert a["kind"] == "prompt"
 
+
+@pytest.mark.asyncio
+async def test_dispatch_notification_clean_title_and_actions() -> None:
+    """Notifications dispatched for Web Push retain clean titles and messages."""
+    from unittest.mock import AsyncMock, patch
+    from app.services.notification_service import dispatch_notification
+
+    mock_db = MagicMock()
+    mock_settings = MagicMock()
+    test_user_id = uuid.uuid4()
+
+    with patch("app.crud.notification.send_web_push", new_callable=AsyncMock) as mock_push, \
+         patch("app.crud.notification.create", new_callable=AsyncMock) as mock_create:
+        mock_push.return_value = True
+        mock_create.return_value = MagicMock()
+
+        await dispatch_notification(
+            mock_db,
+            mock_settings,
+            user_id=test_user_id,
+            title="proxidAI",
+            message="Here are 3 plumbers near you.",
+            link="/agent",
+            actions=[{"action": "reply", "title": "Reply", "type": "text"}],
+        )
+
+        mock_push.assert_called_once_with(
+            mock_db,
+            mock_settings,
+            test_user_id,
+            title="proxidAI",
+            message="Here are 3 plumbers near you.",
+            link="/agent",
+            type="agent",
+            actions=[{"action": "reply", "title": "Reply", "type": "text"}],
+        )
+
+
+@pytest.mark.asyncio
+async def test_tool_search_jobs() -> None:
+    """search_jobs tool finds open jobs and returns structured cards."""
+    from unittest.mock import AsyncMock
+    from app.services.agent_tools import _tool_search_jobs
+
+    user = MagicMock()
+    user.id = uuid.uuid4()
+    user.latitude = 6.5095
+    user.longitude = 3.3711
+    user.neighbourhood = "Yaba"
+    user.is_demo = False
+
+    mock_job = MagicMock()
+    mock_job.id = uuid.uuid4()
+    mock_job.title = "Need plumber to fix pipe"
+    mock_job.price = 25000.0
+    mock_job.currency = "NGN"
+    mock_job.status = "open"
+    mock_job.distance_km = 1.2
+    mock_job.description = "Pipe is leaking under kitchen sink"
+
+    ctx = _make_ctx(user)
+    ctx.jobs.search = AsyncMock(return_value=[mock_job])
+
+    res = await _tool_search_jobs(ctx, {"query": "plumber", "radius_km": 15})
+    assert res["ok"] is True
+    assert res["count"] == 1
+    assert res["results"][0]["title"] == "Need plumber to fix pipe"
+    assert res["results"][0]["price"] == 25000.0
+
+
+@pytest.mark.asyncio
+async def test_tool_search_providers_zero_results_note() -> None:
+    """When search_providers returns zero results, the note explicitly suggests posting a job."""
+    from unittest.mock import AsyncMock
+    from app.services.agent_tools import _tool_search_providers
+
+    user = MagicMock()
+    user.id = uuid.uuid4()
+    user.latitude = 6.5095
+    user.longitude = 3.3711
+    user.neighbourhood = "Yaba"
+    user.is_demo = False
+
+    ctx = _make_ctx(user)
+    ctx.listings.list_nearby = AsyncMock(return_value=[])
+    ctx.listings.search = AsyncMock(return_value=[])
+
+    res = await _tool_search_providers(ctx, {"query": "welder", "radius_km": 10})
+    assert res["ok"] is True
+    assert res["count"] == 0
+    assert "posting an open job request" in res["note"]
+
+
+

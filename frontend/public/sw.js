@@ -1,7 +1,7 @@
 // Service Worker for ProxID Push Notifications and Offline Shell
 // Pure ASCII only.
 
-var CACHE_NAME = 'proxid-appshell-v2';
+var CACHE_NAME = 'proxid-appshell-v3';
 var APP_SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -162,19 +162,29 @@ self.addEventListener('push', (event) => {
   var message = data.body || data.message || 'New update from your ProxID agent';
   var icon = data.icon || '/icon.png';
   var badge = data.badge || '/icon.png';
-  var link = data.link || data.url || '/';
+  var link = data.link || data.url || '/agent';
 
-  var actions = [
-    { action: 'apply', title: 'Apply Now' },
-    { action: 'reply', title: 'Ask proxidAI' }
-  ];
+  var actions = [];
   if (Array.isArray(data.actions) && data.actions.length > 0) {
     actions = data.actions.slice(0, 2).map(function(act) {
       return {
         action: act.action || act.kind || act.id || 'open',
         title: act.title || act.label || 'View',
-        link: act.link || act.url || ''
+        link: act.link || act.url || '',
+        type: act.type || undefined,
+        placeholder: act.placeholder || undefined
       };
+    });
+  }
+
+  // Ensure an inline text reply action is always present so the user can type back directly
+  var hasReply = actions.some(function(a) { return a.action === 'reply'; });
+  if (!hasReply) {
+    actions.push({
+      action: 'reply',
+      type: 'text',
+      title: 'Reply',
+      placeholder: 'Ask proxidAI...'
     });
   }
 
@@ -215,15 +225,23 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   var data = event.notification.data || {};
-  var targetUrl = data.link || '/';
+  var targetUrl = data.link || '/agent';
+  var replyText = event.reply ? String(event.reply).trim() : '';
 
-  if (event.action) {
-    if (event.action === 'apply') {
+  if (replyText) {
+    targetUrl = '/agent?ask=' + encodeURIComponent(replyText);
+  } else if (event.action) {
+    if (event.action === 'reply') {
+      targetUrl = '/agent?listen=1';
+    } else if (event.action === 'apply') {
       targetUrl = '/jobs';
     } else if (event.action === 'approve') {
       targetUrl = '/agent';
-    } else if (event.action === 'reply') {
-      targetUrl = '/agent?listen=1';
+    } else if (event.action.indexOf('agent:prompt:') === 0) {
+      var promptText = event.action.slice(13);
+      targetUrl = '/agent?ask=' + encodeURIComponent(promptText);
+    } else if (event.action.indexOf('agent:navigate:') === 0) {
+      targetUrl = event.action.slice(15) || '/agent';
     } else if (data.actions && Array.isArray(data.actions)) {
       for (var i = 0; i < data.actions.length; i++) {
         var a = data.actions[i];
@@ -240,7 +258,17 @@ self.addEventListener('notificationclick', (event) => {
       for (var i = 0; i < clientList.length; i++) {
         var client = clientList[i];
         if ('focus' in client) {
-          client.navigate(targetUrl);
+          if (replyText) {
+            try {
+              client.postMessage({
+                type: 'PROXID_AGENT_ASK',
+                command: replyText
+              });
+            } catch (err) {}
+          }
+          if (client.navigate) {
+            client.navigate(targetUrl);
+          }
           return client.focus();
         }
       }

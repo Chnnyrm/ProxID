@@ -64,8 +64,10 @@ Rules:
   neighbourhood or GPS coordinates. ALWAYS use their saved coordinates for anything location-specific.
 - Intent Separation:
   * search_providers: Find active service listings / providers nearby.
+  * search_jobs: Find open job postings posted by clients nearby for a worker/provider to take.
   * hire_provider: Initiate booking or hiring of a specific provider.
-  * post_job: ONLY used when the user explicitly requests to post or advertise an open job request (e.g. "post a job for plumbers to apply", "advertise my request").
+  * post_job: Post or advertise an open job request with title, description, price, and location.
+  * If search_providers returns zero results, explain that no active listings match nearby, and proactively suggest creating an open job listing with a recommended budget (e.g. NGN 20,000) so local verified providers can see it and apply.
   * "Book one", "book a [service]", "I need a [plumber/cleaner/etc], book one":
     This means ENGAGING A PROVIDER, NEVER POSTING A JOB! First call search_providers with query and user coordinates, pick the highest-ranked verified match, present their quote, and provide an interactive Hire action.
   * When ambiguous between hiring an existing provider vs posting an open job, ask the user with selectable chips rather than choosing silently.
@@ -999,6 +1001,37 @@ async def run_agent(
                                 "provider_display_name": card["provider_display_name"],
                             },
                             "target": "/jobs",
+                        }
+                    )
+            elif name == "search_providers" and not result.get("results"):
+                query_val = str(arguments.get("query") or "service").title()
+                loc_val = user.neighbourhood or "my area"
+                actions.append(
+                    {
+                        "id": "suggest-post-job",
+                        "label": f"Post open job for {query_val} (NGN 20,000)",
+                        "kind": "prompt",
+                        "target": f"post a job for {query_val} in {loc_val} with budget 20000",
+                    }
+                )
+                actions.append(
+                    {
+                        "id": "suggest-widen-search",
+                        "label": f"Widen search for {query_val} to 25km",
+                        "kind": "prompt",
+                        "target": f"search providers for {query_val} with radius 25km",
+                    }
+                )
+            elif name == "search_jobs" and result.get("results"):
+                for job_card in result["results"][:3]:
+                    price_val = f"NGN {int(job_card['price']):,}" if job_card.get("price") else ""
+                    actions.append(
+                        {
+                            "id": f"apply-{job_card['id']}",
+                            "label": f"Apply to {job_card['title'][:20]} // {price_val}",
+                            "kind": "navigate",
+                            "target": f"/jobs/{job_card['id']}",
+                            "payload": {"job_id": job_card["id"]},
                         }
                     )
 

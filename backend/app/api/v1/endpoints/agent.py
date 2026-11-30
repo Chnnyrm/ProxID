@@ -44,6 +44,41 @@ async def run(
         actor_id=current_user.id,
         detail={"tools": outcome.used_tools, "degraded": outcome.degraded},
     )
+
+    try:
+        from ....services.notification_service import dispatch_notification
+
+        push_actions = []
+        for act in (outcome.actions or [])[:2]:
+            act_id = act.get("id") or "open"
+            act_label = act.get("label") or act.get("title") or "View"
+            act_kind = act.get("kind") or "prompt"
+            target = act.get("target") or act.get("link") or "/agent"
+            push_actions.append(
+                {
+                    "action": f"agent:{act_kind}:{act_id}",
+                    "title": str(act_label)[:24],
+                    "link": target if act_kind == "navigate" else f"/agent?ask={act_label}",
+                }
+            )
+
+        summary = outcome.reply.replace("\n", " ").strip()
+        if len(summary) > 200:
+            summary = summary[:197] + "..."
+
+        await dispatch_notification(
+            db,
+            container.settings,
+            user_id=current_user.id,
+            title="proxidAI",
+            message=summary,
+            link="/agent",
+            type="agent",
+            actions=push_actions,
+        )
+    except Exception:
+        pass
+
     return to_agent_run_out(outcome)
 
 

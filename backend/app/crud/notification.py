@@ -113,7 +113,7 @@ async def send_web_push(
     if tag:
         base_payload["tag"] = tag
     if actions:
-        base_payload["actions"] = actions[:2]
+        base_payload["actions"] = actions[:3]
 
     any_delivered = False
     for sub in subs:

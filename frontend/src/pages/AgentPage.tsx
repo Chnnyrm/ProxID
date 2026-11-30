@@ -87,10 +87,12 @@ export function AgentPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const initialCommand = searchParams.get('command')
   const initialListen = searchParams.get('listen')
+  const initialAsk = searchParams.get('ask')
   const handledInitialRef = useRef(false)
   const handledListenRef = useRef(false)
+  const handledAskRef = useRef(false)
 
-  const { isSignedIn, user } = useAuth()
+  const { isSignedIn, isLoading, user } = useAuth()
   const tools = useAgentTools()
   const card = useAgentCard(isSignedIn)
   const identity = useAgentIdentity(isSignedIn)
@@ -223,6 +225,10 @@ export function AgentPage() {
         setCoordinates({ latitude: 6.5121, longitude: 3.3739 }, 'stored')
       }
 
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+        void subscribeToPushNotifications()
+      }
+
       runAgent.mutate(
         { command: clean },
         {
@@ -242,6 +248,40 @@ export function AgentPage() {
               timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             }
             setMessages((prev) => [...prev, agentMsg])
+
+            // If user minimized or switched away from tab, fire background notification with action buttons and inline reply
+            if (typeof document !== 'undefined' && (document.visibilityState !== 'visible' || !document.hasFocus())) {
+              if ('serviceWorker' in navigator && Notification.permission === 'granted') {
+                navigator.serviceWorker.ready.then((reg) => {
+                  const notifActions: any[] = []
+                  if (data.actions && data.actions.length > 0) {
+                    const firstAct = data.actions[0]
+                    notifActions.push({
+                      action: firstAct.kind === 'navigate' ? 'nav:' + (firstAct.target || '') : 'ask:' + (firstAct.label || ''),
+                      title: String(firstAct.label || 'View').slice(0, 24),
+                    })
+                  }
+                  notifActions.push({
+                    action: 'reply',
+                    type: 'text',
+                    title: 'Reply',
+                    placeholder: 'Ask proxidAI...',
+                  })
+
+                  reg.showNotification('proxidAI', {
+                    body: data.reply.replace(/[\n\r]+/g, ' ').slice(0, 160),
+                    icon: '/icon.png',
+                    badge: '/icon.png',
+                    tag: 'agent-reply-' + Date.now(),
+                    actions: notifActions,
+                    data: {
+                      link: '/agent',
+                      actions: notifActions,
+                    },
+                  } as NotificationOptions)
+                }).catch(() => {})
+              }
+            }
           },
           onError: (err: any) => {
             taskTimersRef.current.forEach(clearTimeout)
@@ -371,6 +411,30 @@ export function AgentPage() {
     }
   }, [executeCommand, speechInterim, stopListening])
 
+  // Handle ?ask= URL param on mount (from notification reply or external share)
+  useEffect(() => {
+    if (initialAsk && initialAsk.trim() && !handledAskRef.current) {
+      handledAskRef.current = true
+      const cmd = initialAsk.trim()
+      searchParams.delete('ask')
+      setSearchParams(searchParams, { replace: true })
+      executeCommand(cmd)
+    }
+  }, [initialAsk, searchParams, setSearchParams, executeCommand])
+
+  // Listen for background SW messages (e.g. inline reply submitted from notification banner)
+  useEffect(() => {
+    const handleSwMessage = (e: MessageEvent) => {
+      if (e.data && e.data.type === 'PROXID_AGENT_ASK' && e.data.command) {
+        executeCommand(e.data.command)
+      }
+    }
+    navigator.serviceWorker?.addEventListener('message', handleSwMessage)
+    return () => {
+      navigator.serviceWorker?.removeEventListener('message', handleSwMessage)
+    }
+  }, [executeCommand])
+
   // Handle URL command param on mount
   useEffect(() => {
     if (initialCommand && initialCommand.trim() && !handledInitialRef.current) {
@@ -384,6 +448,7 @@ export function AgentPage() {
 
   // Handle ?listen=1 URL param on mount (PWA shortcut)
   useEffect(() => {
+    if (isLoading) return
     if (initialListen === '1' && !handledListenRef.current) {
       handledListenRef.current = true
       searchParams.delete('listen')
@@ -398,7 +463,7 @@ export function AgentPage() {
         startListening()
       }
     }
-  }, [initialListen, searchParams, setSearchParams, startListening, isSignedIn])
+  }, [isLoading, initialListen, searchParams, setSearchParams, startListening, isSignedIn])
 
   const toggleMic = () => {
     if (!isSignedIn) {

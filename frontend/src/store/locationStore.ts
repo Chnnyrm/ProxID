@@ -9,22 +9,25 @@
 import { create } from 'zustand'
 
 import type { Coordinates } from '@/lib/contracts'
+import { useAuthStore } from '@/store/authStore'
 
 const STORAGE_KEY = 'proxid-location'
 
 /** Yaba, Lagos: the seeded neighbourhood, so the first paint is not an empty map. */
 export const DEMO_LOCATION: Coordinates = { latitude: 6.5095, longitude: 3.3711 }
 
-export const RADIUS_CHOICES = [0.5, 1, 2, 5, 10, 0] as const
+export const RADIUS_CHOICES = [0.5, 1, 2, 5, 10, 15, 25] as const
 
 interface LocationState {
   coordinates: Coordinates
   radiusKm: number
   /** 'demo' until a real position is set, so the interface can say which it is. */
   source: 'demo' | 'device' | 'stored'
-  setCoordinates: (coordinates: Coordinates, source: 'device' | 'stored') => void
+  neighbourhood?: string
+  setCoordinates: (coordinates: Coordinates, source: 'device' | 'stored', neighbourhood?: string) => void
   setRadiusKm: (radiusKm: number) => void
   requestDeviceLocation: () => Promise<boolean>
+  syncWithDeviceIfPermitted: () => Promise<void>
 }
 
 function readStored(): Coordinates | null {
@@ -45,16 +48,29 @@ const stored = typeof localStorage !== 'undefined' ? readStored() : null
 
 export const useLocationStore = create<LocationState>((set) => ({
   coordinates: stored ?? DEMO_LOCATION,
-  radiusKm: 5,
+  radiusKm: 15,
   source: stored ? 'stored' : 'demo',
 
-  setCoordinates: (coordinates, source) => {
+  setCoordinates: (coordinates, source, neighbourhood) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(coordinates))
     } catch {
       // Applying it for this visit is enough when storage is unavailable.
     }
-    set({ coordinates, source })
+    set({ coordinates, source, ...(neighbourhood ? { neighbourhood } : {}) })
+
+    if (source === 'device' || source === 'stored') {
+      try {
+        const authState = useAuthStore.getState()
+        if (authState.status === 'signed-in') {
+          void authState.updateProfile({
+            latitude: coordinates.latitude,
+            longitude: coordinates.longitude,
+            neighbourhood: neighbourhood || authState.user?.neighbourhood || undefined,
+          })
+        }
+      } catch {}
+    }
   },
 
   setRadiusKm: (radiusKm) => set({ radiusKm }),
@@ -63,19 +79,71 @@ export const useLocationStore = create<LocationState>((set) => ({
     if (typeof navigator === 'undefined' || !navigator.geolocation) return false
     return new Promise<boolean>((resolve) => {
       navigator.geolocation.getCurrentPosition(
-        (position) => {
+        async (position) => {
+          const coords: Coordinates = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          }
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(coords))
+          } catch {}
+
+          let neighbourhood: string | undefined
+          try {
+            const controller = new AbortController()
+            const timeoutId = setTimeout(() => controller.abort(), 3000)
+            const res = await fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.latitude}&lon=${coords.longitude}&zoom=14&addressdetails=1`,
+              { signal: controller.signal }
+            )
+            clearTimeout(timeoutId)
+            if (res.ok) {
+              const data = await res.json()
+              const addr = data.address || {}
+              neighbourhood =
+                addr.suburb ||
+                addr.neighbourhood ||
+                addr.city_district ||
+                addr.quarter ||
+                addr.town ||
+                addr.city ||
+                addr.county ||
+                undefined
+            }
+          } catch {}
+
           set({
-            coordinates: {
-              latitude: position.coords.latitude,
-              longitude: position.coords.longitude,
-            },
+            coordinates: coords,
             source: 'device',
+            neighbourhood,
           })
+
+          try {
+            const authState = useAuthStore.getState()
+            if (authState.status === 'signed-in') {
+              await authState.updateProfile({
+                latitude: coords.latitude,
+                longitude: coords.longitude,
+                neighbourhood: neighbourhood || authState.user?.neighbourhood || undefined,
+              })
+            }
+          } catch {}
+
           resolve(true)
         },
         () => resolve(false),
-        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300_000 },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60_000 },
       )
     })
+  },
+
+  syncWithDeviceIfPermitted: async () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation || !navigator.permissions) return
+    try {
+      const perm = await navigator.permissions.query({ name: 'geolocation' as PermissionName })
+      if (perm.state === 'granted') {
+        await useLocationStore.getState().requestDeviceLocation()
+      }
+    } catch {}
   },
 }))

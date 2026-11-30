@@ -184,7 +184,7 @@ def build_container(settings: Settings) -> Container:
         auth=AuthService(settings, google),
         categories=CategoryService(),
         users=UserService(),
-        listings=ServiceListingService(),
+        listings=ServiceListingService(settings),
         jobs=JobService(audit),
         messages=MessageService(audit),
         payments=PaymentService(settings, x402, audit, spending),
