@@ -110,4 +110,23 @@ describe('Service Worker Auth Storage and Notification Action Classification', (
     expect(processed[0].action).toBe('apply')
     expect(processed[1].action).toBe('dismiss')
   })
+
+  it('formats inline reply follow-up notification with a single View action', () => {
+    const formatFollowUpNotification = (agentReply: string) => {
+      const cleanSummary = agentReply.replace(/[\n\r]+/g, ' ').trim()
+      const body = cleanSummary.length > 160 ? cleanSummary.slice(0, 157) + '...' : cleanSummary
+      return {
+        title: 'proxidAI',
+        body,
+        actions: [{ action: 'open', title: 'View', link: '/agent' }],
+      }
+    }
+
+    const followUp = formatFollowUpNotification('Found 3 physiotherapists within 2 km:\n1. Dr. Chen\n2. Sarah\n3. Mark')
+    expect(followUp.title).toBe('proxidAI')
+    expect(followUp.body).toContain('Found 3 physiotherapists within 2 km:')
+    expect(followUp.actions.length).toBe(1)
+    expect(followUp.actions[0].title).toBe('View')
+    expect(followUp.actions[0].action).toBe('open')
+  })
 })

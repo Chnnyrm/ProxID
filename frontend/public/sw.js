@@ -428,6 +428,8 @@ function handleInlineReply(event, replyText, data) {
       }
       throw new Error('Agent failed to respond (' + res.status + ')');
     }).then(function(agentOut) {
+      // Inline reply round trip: resolves first notification into a second follow-up notification
+      // with agent reasoning and a single 'View' action, keeping the PWA in the background.
       var fullReply = (agentOut && agentOut.reply) ? agentOut.reply : 'Ready to help with verified work.';
       var cleanSummary = fullReply.replace(/[\n\r]+/g, ' ').trim();
       if (cleanSummary.length > 160) {
