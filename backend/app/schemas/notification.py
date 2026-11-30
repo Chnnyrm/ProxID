@@ -61,4 +61,4 @@ class TestNotificationIn(TrimmedText):
     message: str = Field(default="This is an actionable notification from proxidAI.", max_length=1000)
     type: str = Field(default="system", max_length=32)
     link: str | None = None
-    actions: list[dict[str, str]] | None = None
+    actions: list[dict[str, Any]] | None = None
