@@ -163,3 +163,41 @@ def test_parse_and_sanitize_buttons_marker() -> None:
     for a in actions:
         assert a["kind"] == "prompt"
 
+
+@pytest.mark.asyncio
+async def test_dispatch_notification_clean_title_and_actions() -> None:
+    """Notifications dispatched for Web Push retain clean titles and messages."""
+    from unittest.mock import AsyncMock, patch
+    from app.services.notification_service import dispatch_notification
+
+    mock_db = MagicMock()
+    mock_settings = MagicMock()
+    test_user_id = uuid.uuid4()
+
+    with patch("app.crud.notification.send_web_push", new_callable=AsyncMock) as mock_push, \
+         patch("app.crud.notification.create", new_callable=AsyncMock) as mock_create:
+        mock_push.return_value = True
+        mock_create.return_value = MagicMock()
+
+        await dispatch_notification(
+            mock_db,
+            mock_settings,
+            user_id=test_user_id,
+            title="proxidAI",
+            message="Here are 3 plumbers near you.",
+            link="/agent",
+            actions=[{"action": "reply", "title": "Reply", "type": "text"}],
+        )
+
+        mock_push.assert_called_once_with(
+            mock_db,
+            mock_settings,
+            test_user_id,
+            title="proxidAI",
+            message="Here are 3 plumbers near you.",
+            link="/agent",
+            type="agent",
+            actions=[{"action": "reply", "title": "Reply", "type": "text"}],
+        )
+
+
