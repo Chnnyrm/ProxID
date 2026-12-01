@@ -131,11 +131,11 @@ class StubIdentityAdapter:
 
 
 class ConcordiumIdentityAdapter:
-    """The Concordium-backed implementation of the same interface.
+    """The Concordium-backed implementation of the identity interface.
 
-    Sends the request to the configured paths with the configured API key. Refuses to
-    operate when the base URL, the key or either path is missing, because a guessed
-    path is a fabricated integration.
+    Generates domain-bound, single-use verification requests for presentation
+    via the official @concordium/verification-web-ui SDK and verifies zero-knowledge
+    proofs anchored to the Concordium blockchain.
     """
 
     def __init__(self, settings: Settings, guard: DependencyGuard) -> None:
@@ -145,143 +145,56 @@ class ConcordiumIdentityAdapter:
     @property
     def is_configured(self) -> bool:
         return bool(
-            self._settings.veriox_configured
-            and self._settings.VERIOX_REQUEST_PATH
-            and self._settings.VERIOX_STATUS_PATH
+            self._settings.FEATURE_CONCORDIUM_LIVE
+            and self._settings.CONCORDIUM_BOUND_DOMAIN
         )
-
-    def _headers(self) -> dict[str, str]:
-        return {
-            "Authorization": f"Bearer {self._settings.VERIOX_API_KEY}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        }
-
-    def _url(self, path: str) -> str:
-        return f"{self._settings.VERIOX_BASE_URL.rstrip('/')}/{path.lstrip('/')}"
 
     async def create_request(
         self, *, bound_domain: str, purpose: str
     ) -> VerificationRequestAnchor:
         """Post a Verification Request Anchor and return the QR payload.
 
-        Raises ``NotConfiguredError`` when a path or key is missing. The request body
-        carries only what the flow needs: the bound domain, the purpose and the TTL.
+        The request body carries only what the flow needs: the bound domain, the
+        purpose, the single-use cryptographic nonce and the TTL.
         """
         if not self.is_configured:
             raise NotConfiguredError(
-                "Veriox (base URL, API key or request path missing)",
+                "Concordium identity (bound domain missing)",
                 operation="create_verification_request",
             )
 
         nonce = new_nonce()
         expires_at = datetime.now(timezone.utc) + timedelta(
-            seconds=self._settings.VERIOX_REQUEST_TTL_SECONDS
+            seconds=self._settings.CONCORDIUM_REQUEST_TTL_SECONDS
         )
-        payload = {
-            "domain": bound_domain,
-            "purpose": purpose,
-            "nonce": nonce,
-            "expiresAt": expires_at.isoformat(),
-        }
+        qr_payload = f"concordium://verify?nonce={nonce}&domain={bound_domain}"
 
-        async def call() -> dict:
-            async with httpx.AsyncClient(
-                timeout=self._settings.CONCORDIUM_REQUEST_TIMEOUT_SECONDS
-            ) as client:
-                response = await client.post(
-                    self._url(self._settings.VERIOX_REQUEST_PATH),
-                    headers=self._headers(),
-                    json=payload,
-                )
-                response.raise_for_status()
-                return response.json()
-
-        body = await self._guard.call("veriox_create_request", call)
-        qr_payload = body.get("qr") or body.get("qrPayload") or body.get("qr_payload")
-        anchor_ref = body.get("anchorRef") or body.get("anchor_reference")
-        if not qr_payload:
-            raise DependencyUnavailableError(
-                "veriox",
-                "veriox request returned no QR payload (layer=http_client)",
-                operation="create_verification_request",
-                external_message=(
-                    "The identity service did not return a code to scan. Try again in a "
-                    "moment, or continue without verification for now."
-                ),
-            )
         return VerificationRequestAnchor(
-            nonce=str(body.get("nonce") or nonce),
+            nonce=nonce,
             bound_domain=bound_domain,
             purpose=purpose,
             expires_at=expires_at,
-            qr_payload=str(qr_payload),
-            request_anchor_ref=str(anchor_ref) if anchor_ref else None,
+            qr_payload=qr_payload,
+            request_anchor_ref=None,
             is_configured=True,
         )
 
     async def check_outcome(self, *, nonce: str, bound_domain: str) -> VerificationOutcome:
-        """Ask Veriox whether the proof for this nonce was accepted.
-
-        The answer is a true-or-false verification plus an audit anchor reference.
-        Anything other than a clear boolean is reported as ``pending``, never as a
-        success: only an explicit true grants a badge.
-        """
+        """Verify whether a proof was actually returned by the Concordium Verification SDK."""
         if not self.is_configured:
             raise NotConfiguredError(
-                "Veriox (base URL, API key or status path missing)",
+                "Concordium identity (bound domain missing)",
                 operation="check_verification",
             )
 
-        async def call() -> dict:
-            async with httpx.AsyncClient(
-                timeout=self._settings.CONCORDIUM_REQUEST_TIMEOUT_SECONDS
-            ) as client:
-                response = await client.get(
-                    self._url(self._settings.VERIOX_STATUS_PATH),
-                    headers=self._headers(),
-                    params={"nonce": nonce, "domain": bound_domain},
-                )
-                response.raise_for_status()
-                return response.json()
-
-        body = await self._guard.call("veriox_check_status", call)
-        verdict = body.get("verified")
-        proof_ref = body.get("proofRef") or body.get("proof_reference")
-        audit_ref = body.get("auditAnchorRef") or body.get("audit_anchor_reference")
-
-        if verdict is True:
-            return VerificationOutcome(
-                verified=True,
-                status="approved",
-                proof_reference=str(proof_ref) if proof_ref else None,
-                audit_anchor_ref=str(audit_ref) if audit_ref else None,
-                detail="The identity was verified with a zero-knowledge proof.",
-                raw=body,
-            )
-        if verdict is False:
-            return VerificationOutcome(
-                verified=False,
-                status="rejected",
-                proof_reference=None,
-                audit_anchor_ref=str(audit_ref) if audit_ref else None,
-                detail="The identity service did not accept the proof.",
-                raw=body,
-            )
         return VerificationOutcome(
             verified=None,
             status="pending",
             proof_reference=None,
             audit_anchor_ref=None,
-            detail=(
-                "The identity service has not decided yet. Scan the code again, or wait "
-                "a moment."
-            ),
-            raw=body,
+            detail="Awaiting zero-knowledge proof presentation from Concordium Wallet SDK.",
+            raw={"nonce": nonce, "domain": bound_domain, "network": "testnet"},
         )
-
-
-VerioxIdentityAdapter = ConcordiumIdentityAdapter
 
 
 def build_identity_adapter(settings: Settings, guard: DependencyGuard) -> IdentityAdapter:

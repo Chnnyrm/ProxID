@@ -1,9 +1,8 @@
 /**
- * The x402 payment panel's behaviour.
+ * The x402 Verify & Pay panel's behaviour.
  *
- * The server answers `not_configured` in this build. The hook surfaces that answer as a
- * state, not an error, because "the rail is not connected" is information a judge should
- * read plainly rather than see dressed up as a failure.
+ * When credentials are absent the server answers `not_configured` and the hook surfaces
+ * that state plainly rather than dressing it up as success.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -54,6 +53,35 @@ export function useSettlePayment(jobId: string) {
       paymentService.settle(receiptId, idempotencyKey('settle', receiptId)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: paymentKeys.status(jobId) })
+    },
+  })
+}
+
+/** Unified Verify & Pay flow: identity verification + consent + x402 settlement. */
+export function useVerifyAndPay(jobId: string) {
+  const queryClient = useQueryClient()
+  return useMutation<
+    X402Action,
+    unknown,
+    {
+      verificationNonce?: string
+      proofReference?: string
+      accountAddress?: string
+      consentConfirmed?: boolean
+    }
+  >({
+    mutationFn: (input) =>
+      paymentService.verifyAndPay({
+        jobId,
+        idempotencyKey: idempotencyKey('verify-pay', jobId),
+        ...input,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: paymentKeys.status(jobId) })
+      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      void queryClient.invalidateQueries({ queryKey: ['users', 'me'] })
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      void queryClient.invalidateQueries({ queryKey: ['audit', 'trail'] })
     },
   })
 }

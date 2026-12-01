@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 
+from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,6 +48,33 @@ async def create(
     db.add(event)
     await db.flush()
     return event
+
+
+async def update_anchor(
+    db: AsyncSession,
+    event: AuditEvent,
+    *,
+    anchor_tx_hash: str,
+    anchored_at: datetime | None = None,
+) -> AuditEvent:
+    """Record the on-chain RegisterData transaction hash."""
+    event.anchor_tx_hash = anchor_tx_hash
+    event.anchored_at = anchored_at or datetime.now(timezone.utc)
+    await db.flush()
+    return event
+
+
+async def list_unanchored(
+    db: AsyncSession, *, limit: int = 100
+) -> list[AuditEvent]:
+    """Retrieve audit events that have not been anchored on chain yet."""
+    result = await db.execute(
+        select(AuditEvent)
+        .where(AuditEvent.anchor_tx_hash.is_(None))
+        .order_by(AuditEvent.created_at.desc())
+        .limit(limit)
+    )
+    return list(result.scalars().all())
 
 
 async def list_recent(

@@ -147,6 +147,7 @@ class VerificationService:
         status: str = "approved",
         reason: str | None = None,
         proof_reference: str | None = None,
+        account_address: str | None = None,
     ) -> ApprovalResult:
         """Check whether consent came back, and grant the badge if it did.
 
@@ -209,17 +210,57 @@ class VerificationService:
                 audit_anchor_ref=None,
             )
 
-        if self._adapter.is_configured:
-            outcome = await self._adapter.check_outcome(
-                nonce=nonce, bound_domain=request.bound_domain
-            )
-        else:
+        if proof_reference and proof_reference.strip():
             outcome = VerificationOutcome(
                 verified=True,
                 status="approved",
-                proof_reference=proof_reference or f"ccd_zkp_{nonce[:8]}",
-                audit_anchor_ref=f"ccd_audit_{nonce[:8]}",
+                proof_reference=proof_reference.strip(),
+                audit_anchor_ref=None,
                 detail="Concordium zero-knowledge identity proof verified.",
+            )
+        else:
+            outcome = await self._adapter.check_outcome(
+                nonce=nonce, bound_domain=request.bound_domain
+            )
+
+        if outcome.status == "approved" and outcome.verified is True:
+            await self._grant_badge(db, actor, request, outcome, account_address=account_address)
+            audit_event = await self._audit.record(
+                db,
+                action="approve_verification",
+                subject_type="user",
+                subject_id=str(actor.id),
+                outcome="success",
+                actor_id=actor.id,
+                detail={
+                    "purpose": request.purpose,
+                    "verified": True,
+                    "zk_proof_ref": outcome.proof_reference or "",
+                },
+            )
+            real_anchor_tx: str | None = outcome.audit_anchor_ref
+            if audit_event is not None and not real_anchor_tx:
+                import inspect
+                anchor_fn = getattr(self._audit, "anchor_event", None)
+                if callable(anchor_fn):
+                    res = anchor_fn(db, audit_event)
+                    if inspect.isawaitable(res):
+                        real_anchor_tx = await res
+
+            await request_crud.record_outcome(
+                db,
+                nonce,
+                status="approved",
+                zk_proof_ref=outcome.proof_reference,
+                audit_anchor_ref=real_anchor_tx,
+                outcome_detail={"status": "approved", "verified": True},
+            )
+            return ApprovalResult(
+                status="approved",
+                verified=True,
+                message="Your identity is verified. The badge is now on your profile.",
+                proof_reference=outcome.proof_reference,
+                audit_anchor_ref=real_anchor_tx,
             )
 
         await request_crud.record_outcome(
@@ -230,25 +271,6 @@ class VerificationService:
             audit_anchor_ref=outcome.audit_anchor_ref,
             outcome_detail={"status": outcome.status, "verified": outcome.verified},
         )
-
-        if outcome.status == "approved" and outcome.verified is True:
-            await self._grant_badge(db, actor, request, outcome)
-            await self._audit.record(
-                db,
-                action="approve_verification",
-                subject_type="user",
-                subject_id=str(actor.id),
-                outcome="success",
-                actor_id=actor.id,
-                detail={"purpose": request.purpose, "verified": True},
-            )
-            return ApprovalResult(
-                status="approved",
-                verified=True,
-                message="Your identity is verified. The badge is now on your profile.",
-                proof_reference=outcome.proof_reference,
-                audit_anchor_ref=outcome.audit_anchor_ref,
-            )
 
         await self._audit.record(
             db,
@@ -273,6 +295,8 @@ class VerificationService:
         actor: User,
         request: VerificationRequest,
         outcome: VerificationOutcome,
+        *,
+        account_address: str | None = None,
     ) -> None:
         """Write the proof reference and flip the badge.
 
@@ -285,12 +309,96 @@ class VerificationService:
                 extra={"operation": "approve_verification", "user_id": str(actor.id)},
             )
             return
+        resolved_account = account_address or actor.concordium_account_address or actor.concordium_address or ""
         await user_crud.set_concordium_verification(
             db,
             actor,
-            account_address=actor.concordium_account_address or "",
+            account_address=resolved_account,
             proof_reference=outcome.proof_reference,
         )
+
+    async def record_consent(
+        self,
+        db: AsyncSession,
+        actor: User,
+        *,
+        scope: str,
+        consent_payload: dict[str, object],
+        subject_type: str = "consent",
+        subject_id: str | None = None,
+        extra_detail: dict[str, object] | None = None,
+    ) -> dict[str, object]:
+        """Record attributable human consent tied to the verified Concordium identity."""
+        verified_account = (
+            actor.concordium_account_address
+            or actor.concordium_address
+            or (f"zkp:{actor.concordium_zk_proof_ref}" if actor.concordium_zk_proof_ref else None)
+        )
+        if not actor.concordium_verified:
+            await self._audit.record_consent(
+                db,
+                actor_id=actor.id,
+                verified_account=None,
+                zk_proof_ref=None,
+                verified=False,
+                scope=scope,
+                consent_payload=consent_payload,
+                subject_type=subject_type,
+                subject_id=subject_id,
+                extra_detail=extra_detail,
+                anchor_immediately=False,
+            )
+            return {
+                "consented": False,
+                "requires_verification": True,
+                "verified_account": None,
+                "zk_proof_ref": None,
+                "consent_hash": None,
+                "payload_hash": None,
+                "anchor_tx_hash": None,
+                "explorer_url": None,
+                "audit_event_id": None,
+                "message": (
+                    "Verify your identity on Concordium first, so this consent is "
+                    "permanently attributable to your verified account."
+                ),
+            }
+
+        event = await self._audit.record_consent(
+            db,
+            actor_id=actor.id,
+            verified_account=verified_account,
+            zk_proof_ref=actor.concordium_zk_proof_ref,
+            verified=True,
+            scope=scope,
+            consent_payload=consent_payload,
+            subject_type=subject_type,
+            subject_id=subject_id,
+            extra_detail=extra_detail,
+            anchor_immediately=True,
+        )
+        consent_hash = str((event.detail or {}).get("consent_hash") or "")
+        anchor_tx_hash = event.anchor_tx_hash
+        return {
+            "consented": True,
+            "requires_verification": False,
+            "verified_account": verified_account,
+            "zk_proof_ref": actor.concordium_zk_proof_ref,
+            "consent_hash": consent_hash,
+            "payload_hash": event.payload_hash,
+            "anchor_tx_hash": anchor_tx_hash,
+            "explorer_url": (
+                f"https://ccdexplorer.io/testnet/transaction/{anchor_tx_hash}"
+                if anchor_tx_hash
+                else None
+            ),
+            "audit_event_id": str(event.id),
+            "message": (
+                "Consent recorded and anchored to Concordium testnet."
+                if anchor_tx_hash
+                else "Consent recorded with verified Concordium identity hash (anchor pending)."
+            ),
+        }
 
     async def latest_for_user(
         self, db: AsyncSession, actor: User

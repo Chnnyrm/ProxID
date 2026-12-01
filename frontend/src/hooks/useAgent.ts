@@ -68,3 +68,14 @@ export function useRunAgent() {
     },
   })
 }
+
+/** Re-verify an agent card against CIS-8004 contract 12802,0 on every mount. */
+export function useVerifyAgentCard<T = unknown>(agentKey: string, tamper = false) {
+  return useQuery<T>({
+    queryKey: ['agent-card-verification', agentKey, tamper],
+    queryFn: () => agentService.verifyCard<T>(agentKey, tamper),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+  })
+}

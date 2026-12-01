@@ -20,6 +20,7 @@ from ....core.container import Container
 from ....schemas.x402 import (
     PaymentQuoteOut,
     PaymentQuoteRequest,
+    VerifyAndPayRequest,
     X402ActionOut,
     X402InitiateRequest,
     X402ReceiptOut,
@@ -84,6 +85,47 @@ async def settle_x402_payment(
         message=view.message,
         network=view.network,
         receipt=to_receipt_out(view.receipt) if view.receipt else None,
+    )
+
+
+@router.post("/x402/verify-and-pay", response_model=X402ActionOut)
+async def verify_and_pay_x402(
+    payload: VerifyAndPayRequest,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> X402ActionOut:
+    """Single flow: verify Concordium identity (when not yet verified), record consent, and settle x402 payment."""
+    from ....services.payment_service import to_receipt_out
+
+    if not current_user.concordium_verified and payload.verification_nonce:
+        await container.verification.approve(
+            db,
+            current_user,
+            nonce=payload.verification_nonce,
+            status="approved",
+            proof_reference=payload.proof_reference,
+            account_address=payload.account_address,
+        )
+
+    view = await container.payments.verify_and_pay(
+        db,
+        current_user,
+        job_id=payload.job_id,
+        idempotency_key=payload.idempotency_key,
+        consent_confirmed=payload.consent_confirmed,
+    )
+    await db.commit()
+    receipt_out = to_receipt_out(view.receipt) if view.receipt else None
+    return X402ActionOut(
+        configured=view.configured,
+        status=view.status,
+        message=view.message,
+        network=view.network,
+        receipt=receipt_out,
+        requires_verification=(view.status == "verification_required"),
+        zk_proof_ref=receipt_out.zk_proof_ref if receipt_out else current_user.concordium_zk_proof_ref,
+        anchor_tx_hash=receipt_out.anchor_tx_hash if receipt_out else None,
     )
 
 

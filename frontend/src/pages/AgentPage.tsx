@@ -49,6 +49,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { AgentCharacterIllustration } from '@/components/illustrations/CartoonIllustrations'
+import { AgentCardVerification } from '@/components/AgentCardVerification'
+import { ConcordiumVerifyButton } from '@/components/ConcordiumVerifyButton'
 import { useAuth } from '@/hooks/useAuth'
 import {
   useAgentActivity,
@@ -92,6 +94,8 @@ export function AgentPage() {
   const handledListenRef = useRef(false)
 
   const { isSignedIn, isLoading, user } = useAuth()
+  const [showRegistryModal, setShowRegistryModal] = useState(false)
+  const [inspectedAgent, setInspectedAgent] = useState<'proxidai' | 'apex'>('proxidai')
   const tools = useAgentTools()
   const card = useAgentCard(isSignedIn)
   const identity = useAgentIdentity(isSignedIn)
@@ -532,7 +536,83 @@ export function AgentPage() {
             </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowRegistryModal(!showRegistryModal)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-structural bg-surface hover:bg-sunken text-xs font-semibold text-ink shadow-xs transition-colors"
+        >
+          <ShieldCheck size={14} className="text-accent" />
+          <span className="hidden sm:inline">CIS-8004 Registry (2 Agents)</span>
+          <span className="sm:hidden">Agents (2)</span>
+        </button>
       </header>
+
+      {/* CIS-8004 Multi-Agent Registry Panel */}
+      {showRegistryModal && (
+        <div className="p-4 border-b border-line bg-page space-y-4 animate-fade-rise">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-ink uppercase tracking-wider flex items-center gap-2">
+                <img src="/brands/concordium.svg" alt="Concordium" className="h-4 w-4" />
+                <span>Concordium Testnet CIS-8004 Registry (Contract 12802,0)</span>
+              </h2>
+              <p className="text-xs text-muted mt-0.5">
+                Two autonomous registered agents: Consumer Representative (B2C) and Provider Business Agent (B2B).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowRegistryModal(false)}
+              className="text-xs font-semibold text-muted hover:text-ink px-2 py-1"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setInspectedAgent('proxidai')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                inspectedAgent === 'proxidai'
+                  ? 'border-structural bg-accent text-accent-ink shadow-xs'
+                  : 'border-line bg-surface text-ink hover:bg-sunken'
+              }`}
+            >
+              proxidAI (Consumer)
+            </button>
+            <button
+              type="button"
+              onClick={() => setInspectedAgent('apex')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                inspectedAgent === 'apex'
+                  ? 'border-structural bg-accent text-accent-ink shadow-xs'
+                  : 'border-line bg-surface text-ink hover:bg-sunken'
+              }`}
+            >
+              Apex Facility Agent (Provider B2B)
+            </button>
+          </div>
+
+          <AgentCardVerification
+            agentKey={inspectedAgent}
+            onClose={() => setShowRegistryModal(false)}
+          />
+
+          {identity.data?.note && (
+            <div className="rounded-xl border border-line bg-surface p-3 text-xs text-muted space-y-1">
+              <p className="font-semibold text-ink">Honest Protocol Boundaries</p>
+              <p>{identity.data.note}</p>
+              {card.data?.spending_limits && (
+                <p className="font-mono text-[11px]">
+                  Spending caps ({card.data.spending_limits.per_payment_cap} CCD per payment / {card.data.spending_limits.daily_cap} CCD daily): {card.data.spending_limits.enforced_by}.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. Conversation Message Thread */}
       <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-4 pb-28 lg:pb-24">
@@ -635,7 +715,7 @@ export function AgentPage() {
                               </div>
                               <p className="text-muted text-xs leading-snug">{st.summary}</p>
 
-                              {/* On-Chain Payment Card with Real Explorer Link */}
+                              {/* On-Chain Payment & Attributable Consent Proof */}
                               {Boolean(st.result?.tx_hash) && (
                                 <div className="rounded-xl border border-accent/40 bg-accent/5 p-2.5 space-y-1.5 shadow-xs">
                                   <div className="flex items-center justify-between text-[11px]">
@@ -661,6 +741,34 @@ export function AgentPage() {
                                       <ExternalLink size={11} aria-hidden="true" />
                                     </a>
                                   </div>
+                                  {Boolean(st.result?.consent_record) && (
+                                    <div className="pt-1.5 border-t border-line/50 space-y-1 text-[10px] font-mono text-muted">
+                                      <div>
+                                        <span className="text-ink font-semibold">Verified Account:</span>{' '}
+                                        {String(st.result.consent_record.verified_account || '')}
+                                      </div>
+                                      <div>
+                                        <span className="text-ink font-semibold">Consent Hash:</span>{' '}
+                                        {String(st.result.consent_record.consent_hash || '').slice(0, 20)}...
+                                      </div>
+                                      {Boolean(st.result.consent_record.anchor_tx_hash) && (
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="truncate">
+                                            <span className="text-ink font-semibold">Consent Anchor:</span>{' '}
+                                            {String(st.result.consent_record.anchor_tx_hash).slice(0, 14)}...
+                                          </span>
+                                          <a
+                                            href={`https://ccdexplorer.io/testnet/transaction/${st.result.consent_record.anchor_tx_hash}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="underline text-primary shrink-0"
+                                          >
+                                            Anchor Tx
+                                          </a>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
                                 </div>
                               )}
 
@@ -703,43 +811,137 @@ export function AgentPage() {
                       {msg.text}
                     </div>
 
+                    {/* Identity-Bound Human Consent Gate (when verification or consent is requested) */}
+                    {(() => {
+                      const consentStep = msg.steps?.find(
+                        (s) => s.result?.requires_verification || s.result?.requires_consent
+                      )
+                      const verifyAct = msg.actions?.find((a) => a.kind === 'verify_identity')
+                      const approveAct = msg.actions?.find((a) => a.id === 'approve-payment')
+                      if (!consentStep && !verifyAct && !approveAct) return null
+
+                      const pendingCmd =
+                        String(
+                          verifyAct?.payload?.command ||
+                            approveAct?.payload?.command ||
+                            approveAct?.target ||
+                            ''
+                        ) || null
+
+                      if (!user?.concordium_verified) {
+                        return (
+                          <div className="rounded-xl border-2 border-structural bg-sunken/50 p-3.5 space-y-2.5">
+                            <div className="flex items-start gap-2">
+                              <ShieldAlert size={16} className="text-structural shrink-0 mt-0.5" />
+                              <div className="text-xs space-y-1">
+                                <p className="font-bold text-ink">
+                                  Concordium Identity Required Before Consent
+                                </p>
+                                <p className="text-muted leading-relaxed">
+                                  Verify your identity on Concordium first, so this consent is permanently
+                                  attributable to your verified account rather than only a browser session.
+                                </p>
+                              </div>
+                            </div>
+                            <ConcordiumVerifyButton
+                              label="Verify Identity on Concordium First"
+                              onVerified={() => {
+                                if (pendingCmd) {
+                                  executeCommand(pendingCmd)
+                                }
+                              }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => navigate('/profile')}
+                              className="text-[11px] font-mono underline text-muted hover:text-ink"
+                            >
+                              Or open /profile verification page
+                            </button>
+                          </div>
+                        )
+                      }
+
+                      if (approveAct || consentStep?.result?.requires_consent) {
+                        const verifiedAcc =
+                          user.concordium_account_address ||
+                          user.concordium_address ||
+                          String(consentStep?.result?.verified_account || 'Verified Concordium Identity')
+                        return (
+                          <div className="rounded-xl border border-structural/40 bg-page p-3 space-y-2 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-ink flex items-center gap-1.5">
+                                <Shield size={14} className="text-structural" />
+                                Attributable Consent Ready
+                              </span>
+                              <span className="font-mono text-[10px] text-muted truncate max-w-[180px]">
+                                {verifiedAcc}
+                              </span>
+                            </div>
+                            <p className="text-muted text-[11px]">
+                              Approving records your verified Concordium account, the SHA-256 hash of these terms,
+                              and an on-chain RegisterData anchor before settling.
+                            </p>
+                          </div>
+                        )
+                      }
+                      return null
+                    })()}
+
                     {/* Actionable Chips (Buttons) */}
                     {msg.actions && msg.actions.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line">
-                        {msg.actions.map((act) => (
-                          <button
-                            key={act.id}
-                            type="button"
-                            data-action-chip={act.kind}
-                            onClick={() => {
-                              if (act.kind === 'hire') {
-                                if (act.target) {
+                        {msg.actions
+                          .filter((act) => act.kind !== 'verify_identity' || user?.concordium_verified)
+                          .map((act) => (
+                            <button
+                              key={act.id}
+                              type="button"
+                              data-action-chip={act.kind}
+                              onClick={() => {
+                                if (act.kind === 'external' && act.target) {
+                                  window.open(act.target, '_blank', 'noopener,noreferrer')
+                                } else if (act.kind === 'verify_identity') {
+                                  const cmd = act.payload?.command ? String(act.payload.command) : null
+                                  if (user?.concordium_verified && cmd) {
+                                    executeCommand(cmd)
+                                  } else {
+                                    navigate(act.target || '/profile')
+                                  }
+                                } else if (act.kind === 'hire') {
+                                  if (act.target) {
+                                    navigate(act.target)
+                                  } else {
+                                    executeCommand(`hire provider ${act.payload?.provider_id || act.label}`)
+                                  }
+                                } else if (act.kind === 'apply') {
+                                  if (act.payload?.command) {
+                                    executeCommand(String(act.payload.command))
+                                  } else if (act.payload?.job_id) {
+                                    executeCommand(`apply to job ${act.payload.job_id}`)
+                                  } else if (act.target) {
+                                    navigate(act.target)
+                                  }
+                                } else if (act.kind === 'navigate' && act.target) {
                                   navigate(act.target)
-                                } else {
-                                  executeCommand(`hire provider ${act.payload?.provider_id || act.label}`)
-                                }
-                              } else if (act.kind === 'apply') {
-                                if (act.payload?.command) {
+                                } else if (act.kind === 'command') {
+                                  executeCommand(String(act.payload?.command || act.target || act.label))
+                                } else if (act.payload?.command) {
                                   executeCommand(String(act.payload.command))
-                                } else if (act.payload?.job_id) {
-                                  executeCommand(`apply to job ${act.payload.job_id}`)
-                                } else if (act.target) {
-                                  navigate(act.target)
+                                } else {
+                                  executeCommand(act.label)
                                 }
-                              } else if (act.kind === 'navigate' && act.target) {
-                                navigate(act.target)
-                              } else if (act.payload?.command) {
-                                executeCommand(String(act.payload.command))
-                              } else {
-                                executeCommand(act.label)
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-structural bg-surface px-3 py-1.5 text-xs font-mono font-bold text-ink hover:bg-ink hover:text-page transition-colors shadow-xs"
-                          >
-                            <span>{act.label}</span>
-                            <ArrowRight size={12} />
-                          </button>
-                        ))}
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-structural bg-surface px-3 py-1.5 text-xs font-mono font-bold text-ink hover:bg-ink hover:text-page transition-colors shadow-xs"
+                            >
+                              <span>
+                                {act.kind === 'verify_identity' && user?.concordium_verified
+                                  ? 'Identity Verified - Approve & Pay'
+                                  : act.label}
+                              </span>
+                              <ArrowRight size={12} />
+                            </button>
+                          ))}
                       </div>
                     )}
 

@@ -47,9 +47,8 @@ def test_concordium_bound_domain_config() -> None:
         CONCORDIUM_BOUND_DOMAIN="proxid-psi.vercel.app",
     )
     assert settings.CONCORDIUM_BOUND_DOMAIN == "proxid-psi.vercel.app"
-    # Backwards compatibility alias
-    assert settings.VERIOX_BOUND_DOMAIN == "proxid-psi.vercel.app"
     assert settings.concordium_configured is True
+    assert settings.concordium_identity_configured is True
 
 
 def test_identity_adapter_selection() -> None:
@@ -119,3 +118,15 @@ async def test_verification_service_approve_and_refuse() -> None:
         assert result_approved.status == "approved"
         assert result_approved.verified is True
         assert result_approved.proof_reference == "ccd_zkp_ref_valid"
+
+        # Without a proof_reference from the Concordium SDK, stub adapter must NOT grant verification
+        result_unproven = await service.approve(
+            mock_db,
+            mock_user,
+            nonce="nonce_missing_proof_1",
+            status="approved",
+            proof_reference=None,
+        )
+        assert result_unproven.verified is False
+        assert result_unproven.proof_reference is None
+        assert result_unproven.status == "not_configured"

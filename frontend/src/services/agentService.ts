@@ -31,4 +31,8 @@ export const agentService = {
 
   /** Register the agent. Not configured in this build; answers with a sentence. */
   register: () => api.post<{ agent_id: string; agent_card_url: string }>('/agent/register'),
+
+  /** Run live 5-point verification of an agent card against CIS-8004 contract 12802,0. */
+  verifyCard: <T = unknown>(agentKey: string, tamper = false) =>
+    api.get<T>(`/agent/verify-card?agent_key=${agentKey}&tamper=${tamper}`),
 }

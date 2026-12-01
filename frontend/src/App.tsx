@@ -18,6 +18,7 @@ import { RequireAuthModal } from '@/components/RequireAuthModal'
 import VoiceAssistant from '@/components/VoiceAssistant'
 import { registerServiceWorker, syncPushSubscription } from '@/lib/push'
 import { useLocationStore } from '@/store/locationStore'
+import { ActivityPage } from '@/pages/ActivityPage'
 import { AgentPage } from '@/pages/AgentPage'
 import { JobDetailPage } from '@/pages/JobDetailPage'
 import { JobRoomPage } from '@/pages/JobRoomPage'
@@ -91,6 +92,8 @@ export function App() {
             <Route path="/agent" element={<AgentPage />} />
             <Route path="/messages" element={<MessagesPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/activity" element={<ActivityPage />} />
+            <Route path="/trust" element={<Navigate to="/activity" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </ErrorBoundary>
@@ -98,7 +101,12 @@ export function App() {
       {!isLanding && !isAgent && (
         <footer className="border-t border-line px-4 py-6 lg:pl-28 mb-16 lg:mb-0">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 text-xs text-muted">
-            <span>ProxID. Local work, verified people.</span>
+            <div className="flex items-center gap-4">
+              <span>ProxID. Local work, verified people.</span>
+              <a href="/activity" className="hover:text-ink underline underline-offset-4">
+                Article 12 Audit Trail
+              </a>
+            </div>
             <span>Verified by Concordium.</span>
           </div>
         </footer>

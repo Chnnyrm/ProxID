@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from .endpoints import (
     agent,
+    audit,
     auth,
     categories,
     health,
@@ -30,6 +31,7 @@ api_router.include_router(services.router, prefix="/services", tags=["services"]
 api_router.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api_router.include_router(messages.router, prefix="/messages", tags=["messages"])
 api_router.include_router(agent.router, prefix="/agent", tags=["agent"])
+api_router.include_router(audit.router, prefix="/audit", tags=["audit"])
 api_router.include_router(payments.router, prefix="/payments", tags=["payments"])
 api_router.include_router(location.router, prefix="/location", tags=["location"])
 api_router.include_router(verification.router, prefix="/verification", tags=["verification"])

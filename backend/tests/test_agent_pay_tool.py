@@ -40,6 +40,8 @@ async def test_pay_for_service_requires_consent_first() -> None:
     class MockUser:
         id = "441ef61b-5040-5abe-a679-5080ef6eaa68"
         agent_account_address = "demo-agent-account-ada"
+        concordium_verified = True
+        concordium_account_address = "4EuBPU3CKVWkWxHxUtq9fhazzuCx9dWFkdL5TjUTwkAwZ3bj98"
 
     class MockDb:
         async def execute(self, *args, **kwargs):
@@ -87,6 +89,8 @@ async def test_pay_for_service_enforces_spending_caps() -> None:
     class MockUser:
         id = "441ef61b-5040-5abe-a679-5080ef6eaa68"
         agent_account_address = "demo-agent-account-ada"
+        concordium_verified = True
+        concordium_account_address = "4EuBPU3CKVWkWxHxUtq9fhazzuCx9dWFkdL5TjUTwkAwZ3bj98"
 
     class MockDb:
         async def execute(self, *args, **kwargs):

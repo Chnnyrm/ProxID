@@ -76,6 +76,22 @@ try {
   if (settle.status !== 503) fail(`/settle must be 503 without a signer, got ${settle.status}`)
   console.log('[OK] /settle refuses rather than pretending')
 
+  const anchorNoCreds = await fetch(`http://127.0.0.1:${PORT}/anchor`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ hash: 'a3f2c31d925775def90a9b5d19ff4e47c9afec0036a7614486dcb5991d12d53d' }),
+  })
+  if (anchorNoCreds.status !== 503) fail(`/anchor must be 503 without sponsor credentials, got ${anchorNoCreds.status}`)
+  console.log('[OK] /anchor refuses without sponsor credentials')
+
+  const anchorBadHash = await fetch(`http://127.0.0.1:${PORT}/anchor`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ hash: 'not-a-32-byte-hash' }),
+  })
+  if (anchorBadHash.status !== 400) fail(`/anchor must be 400 with invalid hash, got ${anchorBadHash.status}`)
+  console.log('[OK] /anchor validates 32-byte hex hash format')
+
   const missing = await fetch(`http://127.0.0.1:${PORT}/nope`)
   if (missing.status !== 404) fail(`unknown routes must 404, got ${missing.status}`)
   console.log('[OK] unknown routes are 404 with the known list')

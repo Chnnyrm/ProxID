@@ -568,9 +568,9 @@ async def _tool_hire_provider(
             "note": f"Provider successfully hired for job '{job.title}'. Room is now assigned.",
         }
     except ApplicationError as exc:
-        return {"ok": False, "status": "not_configured", "error": exc.external_message}
+        return {"ok": False, "status": "failed", "error": exc.external_message}
     except Exception as exc:
-        return {"ok": False, "status": "not_configured", "error": f"Could not hire provider: {exc}"}
+        return {"ok": False, "status": "failed", "error": f"Could not hire provider: {exc}"}
 
 
 async def _tool_request_identity_verification(
@@ -604,9 +604,9 @@ async def _tool_request_identity_verification(
             "note": f"Verification challenge created (nonce: {req.nonce[:8]}...). Open Concordium ID App or /profile to approve.",
         }
     except ApplicationError as exc:
-        return {"ok": False, "status": "not_configured", "error": exc.external_message}
+        return {"ok": False, "status": "failed", "error": exc.external_message}
     except Exception as exc:
-        return {"ok": False, "status": "not_configured", "error": f"Verification challenge failed: {exc}"}
+        return {"ok": False, "status": "failed", "error": f"Verification challenge failed: {exc}"}
 
 
 async def _tool_accept_job(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -828,22 +828,48 @@ async def _tool_pay_for_service(
             "error": "self_payment_prohibited",
         }
 
-    # 1. Check consent
-    has_consent = bool(args.get("consent") or args.get("approved") or args.get("confirm"))
-    if not has_consent:
+    # 1. Check verified Concordium identity and attributable human consent
+    user_verified = bool(getattr(context.user, "concordium_verified", False))
+    user_acct = getattr(context.user, "concordium_account_address", None)
+    user_addr = getattr(context.user, "concordium_address", None)
+    user_zkp = getattr(context.user, "concordium_zk_proof_ref", None)
+    verified_account = user_acct or user_addr or (f"zkp:{user_zkp}" if user_zkp else None)
+
+    if not user_verified:
         return {
             "ok": False,
+            "requires_verification": True,
             "requires_consent": True,
-            "status": "consent_required",
+            "status": "verification_required",
             "amount": amount_ccd,
             "asset": "CCD",
             "recipient_account": recipient,
             "job_id": str(job_id) if job_id else None,
             "message": (
-                f"proxidAI needs your consent before spending. "
-                f"Do you approve paying {amount_ccd:,.2f} CCD to {recipient[:10]}...?"
+                "Verify your identity on Concordium first, so this consent is permanently "
+                "attributable to your verified account rather than only a session."
             ),
-            "note": "Payment paused awaiting human consent.",
+            "note": "Verification required before human consent can be recorded.",
+        }
+
+    has_consent = bool(args.get("consent") or args.get("approved") or args.get("confirm"))
+    if not has_consent:
+        return {
+            "ok": False,
+            "requires_verification": False,
+            "requires_consent": True,
+            "status": "consent_required",
+            "verified_account": verified_account,
+            "zk_proof_ref": user_zkp,
+            "amount": amount_ccd,
+            "asset": "CCD",
+            "recipient_account": recipient,
+            "job_id": str(job_id) if job_id else None,
+            "message": (
+                f"proxidAI needs your consent (tied to verified identity {verified_account}) "
+                f"before spending. Do you approve paying {amount_ccd:,.2f} CCD to {recipient[:10]}...?"
+            ),
+            "note": "Payment paused awaiting identity-bound human consent.",
         }
 
     # 2. Check spending policy (caps and allowlist)
@@ -867,11 +893,54 @@ async def _tool_pay_for_service(
             "note": f"Payment refused by safety policy: {decision.detail}",
         }
 
-    # 3. Obtain payment quote
     description = str(
         args.get("description")
         or (f"ProxID job payment: {target_job.title}" if target_job else "ProxID verified service payment")
     )
+
+    # 3. Record attributable consent tied to verified Concordium identity and anchor on chain
+    consent_terms: dict[str, Any] = {
+        "scope": "agent_pay_for_service",
+        "amount": amount_ccd,
+        "asset": "CCD",
+        "recipient": recipient,
+        "job_id": str(job_id) if job_id else None,
+        "description": description,
+        "verified_account": verified_account,
+    }
+    consent_event = await context.payments._audit.record_consent(
+        context.db,
+        actor_id=context.user.id,
+        verified_account=verified_account,
+        zk_proof_ref=user_zkp,
+        verified=True,
+        scope="agent_pay_for_service",
+        consent_payload=consent_terms,
+        subject_type="job" if job_id else "consent",
+        subject_id=str(job_id or context.user.id),
+        extra_detail={
+            "amount": amount_ccd,
+            "currency": "CCD",
+            "payee": recipient,
+            "job_id": str(job_id) if job_id else None,
+        },
+        anchor_immediately=True,
+    )
+    consent_record = {
+        "audit_event_id": str(consent_event.id),
+        "verified_account": verified_account,
+        "zk_proof_ref": user_zkp,
+        "consent_hash": (consent_event.detail or {}).get("consent_hash"),
+        "payload_hash": consent_event.payload_hash,
+        "anchor_tx_hash": consent_event.anchor_tx_hash,
+        "explorer_url": (
+            f"https://ccdexplorer.io/testnet/transaction/{consent_event.anchor_tx_hash}"
+            if consent_event.anchor_tx_hash
+            else None
+        ),
+    }
+
+    # 4. Obtain payment quote
     quote = await context.payments.get_quote(
         amount=str(amount_microccd),
         asset="CCD",
@@ -880,7 +949,7 @@ async def _tool_pay_for_service(
         job_id=job_id,
     )
 
-    # 4. Sign via facilitator client /pay
+    # 5. Sign via facilitator client /pay
     facilitator_url = (
         context.payments._settings.X402_FACILITATOR_URL or "https://proxid.onrender.com"
     ).rstrip("/")
@@ -902,7 +971,7 @@ async def _tool_pay_for_service(
     payment_payload = pay_data.get("paymentPayload") or pay_data
     signed_requirements = pay_data.get("requirements") or quote
 
-    # 5. Settle on Concordium testnet
+    # 6. Settle on Concordium testnet
     correlation_id = f"agent-pay-{uuid.uuid4().hex[:12]}"
     settle_outcome = await context.payments.verify_and_settle(
         context.db,
@@ -918,6 +987,7 @@ async def _tool_pay_for_service(
         return {
             "ok": False,
             "status": "settlement_failed",
+            "consent_record": consent_record,
             "error": error_msg,
             "note": error_msg,
         }
@@ -935,6 +1005,7 @@ async def _tool_pay_for_service(
         "payee": settle_outcome.get("payee"),
         "receipt_id": settle_outcome.get("receiptId"),
         "job_id": str(job_id) if job_id else None,
+        "consent_record": consent_record,
         "note": f"Payment of {amount_ccd:,.2f} CCD settled on Concordium testnet. Tx: {tx_hash}",
     }
 
@@ -1167,9 +1238,9 @@ _TOOL_TABLE: dict[str, dict[str, Any]] = {
     },
     "initiate_x402_payment": {
         "description": (
-            "Start an x402 payment for a job the user posted. The agent never moves money: "
-            "this creates a payment record the human acts on. The rail is not connected in "
-            "this build, so it reports not_configured. Never claim a payment happened."
+            "Start an x402 payment requirement for a job the user posted. Creates a payment "
+            "record that can be verified and settled; reports not_configured honestly if "
+            "facilitator credentials are absent. Never invent a transaction hash."
         ),
         "parameters": {
             "type": "object",
@@ -1187,8 +1258,8 @@ _TOOL_TABLE: dict[str, dict[str, Any]] = {
     },
     "settle_x402_payment": {
         "description": (
-            "Settle a payment record the user owns. The rail is not connected in this build, "
-            "so it reports not_configured and no hash exists."
+            "Settle an initiated x402 payment record on Concordium testnet. Reports "
+            "not_configured or missing signature honestly; no hash exists until settled."
         ),
         "parameters": {
             "type": "object",

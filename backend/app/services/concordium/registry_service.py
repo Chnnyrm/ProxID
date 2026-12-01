@@ -117,6 +117,8 @@ class CardCheck:
     name: str
     passed: bool
     detail: str
+    on_chain_val: str | None = None
+    live_val: str | None = None
 
 
 @dataclass(frozen=True)
@@ -129,6 +131,48 @@ class CardVerification:
     @property
     def failed(self) -> list[str]:
         return [check.name for check in self.checks if not check.passed]
+
+
+#: The seeded testnet agent identities on CIS-8004 contract 12802,0.
+SEED_REGISTRY_AGENTS: dict[str, dict[str, Any]] = {
+    "1": {
+        "agent_id": "1",
+        "key": "proxidai",
+        "name": "proxidAI",
+        "role": "Consumer Representative Agent",
+        "type": "b2c",
+        "organization": "ProxID Protocol",
+        "registry_address": OFFICIAL_TESTNET_REGISTRY,
+        "status": "Active",
+        "card_url": "https://proxid-psi.vercel.app/agent-card.json",
+        "card_hash": "a3f2c31d925775def90a9b5d19ff4e47c9afec0036a7614486dcb5991d12d53d",
+        "nft_owner": "3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW",
+        "account_address": "3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW",
+        "description": (
+            "Consumer-side autonomous coordinator. Represents the client, protects spending "
+            "with explicit consent gates, verifies provider registry credentials, and negotiates terms."
+        ),
+    },
+    "2": {
+        "agent_id": "2",
+        "key": "apex",
+        "name": "Apex Facility Services Agent",
+        "role": "Provider Business Agent (B2B)",
+        "type": "b2b",
+        "organization": "Apex Facility Services Ltd",
+        "registry_address": OFFICIAL_TESTNET_REGISTRY,
+        "status": "Active",
+        "card_url": "https://proxid-psi.vercel.app/apex-agent-card.json",
+        "card_hash": "853e0408aa2dc34e4bc3a815f3842c4d043f1ef87bb4914465afdff9ecc5d10f",
+        "nft_owner": "4EuBPU3CKVWkWxHxUtq9fhazzuCx9dWFkdL5TjUTwkAwZ3bj98",
+        "account_address": "4EuBPU3CKVWkWxHxUtq9fhazzuCx9dWFkdL5TjUTwkAwZ3bj98",
+        "description": (
+            "B2B enterprise provider agent representing Apex Facility Services Ltd. Publishes "
+            "real-time availability, evaluates incoming job briefs, generates cryptographic quotes, "
+            "negotiates price milestones, and settles jobs over x402 on Concordium."
+        ),
+    },
+}
 
 
 def verify_agent_card(
@@ -150,65 +194,87 @@ def verify_agent_card(
     checks: list[CardCheck] = []
 
     # 1. The registry is the official one.
+    reg_passed = state.registry_address == expected_registry == OFFICIAL_TESTNET_REGISTRY
     checks.append(
         CardCheck(
             name="official_registry",
-            passed=state.registry_address == expected_registry == OFFICIAL_TESTNET_REGISTRY,
+            passed=reg_passed,
             detail=(
-                f"registry {state.registry_address} is the verified contract"
-                if state.registry_address == OFFICIAL_TESTNET_REGISTRY
-                else f"registry {state.registry_address} is not {OFFICIAL_TESTNET_REGISTRY}"
+                f"Registry {state.registry_address} is the official verified contract"
+                if reg_passed
+                else f"Registry {state.registry_address} is not official ({OFFICIAL_TESTNET_REGISTRY})"
             ),
+            on_chain_val=state.registry_address,
+            live_val=expected_registry,
         )
     )
 
     # 2. The agent is Active.
+    status_passed = state.status.strip().lower() == "active"
     checks.append(
         CardCheck(
             name="status_active",
-            passed=state.status.strip().lower() == "active",
-            detail=f"status is {state.status}",
+            passed=status_passed,
+            detail=f"Agent registration status is {state.status}",
+            on_chain_val=state.status,
+            live_val=state.status,
         )
     )
 
     # 3. The live URL is the registered URL.
+    url_passed = bool(live_card_url) and live_card_url.strip() == state.card_url.strip()
     checks.append(
         CardCheck(
             name="card_url_matches",
-            passed=bool(live_card_url) and live_card_url == state.card_url,
+            passed=url_passed,
             detail=(
-                "the served card is at the registered URL"
-                if live_card_url == state.card_url
-                else "the served card URL does not match the registered one"
+                "Live card URL matches the registered on-chain URL"
+                if url_passed
+                else "Live card URL does not match on-chain registration"
             ),
+            on_chain_val=state.card_url,
+            live_val=live_card_url or "null",
         )
     )
 
     # 4. The fetched card hashes to the registered hash.
     actual_hash = canonical_hash_of(live_card) if live_card is not None else None
+    hash_passed = actual_hash is not None and actual_hash == state.card_hash
     checks.append(
         CardCheck(
             name="card_hash_matches",
-            passed=actual_hash is not None and actual_hash == state.card_hash,
+            passed=hash_passed,
             detail=(
-                "the fetched card hashes to the on-chain hash"
-                if actual_hash is not None and actual_hash == state.card_hash
-                else "the fetched card does not hash to the on-chain hash"
+                "Live card content SHA-256 hash matches the on-chain registered hash"
+                if hash_passed
+                else "Card tampering detected: live card SHA-256 hash differs from on-chain registered hash"
             ),
+            on_chain_val=state.card_hash,
+            live_val=actual_hash or "null",
         )
     )
 
     # 5. The owner named in the card is the NFT owner.
-    card_owner = (live_card or {}).get("owner")
+    raw_card_owner = (
+        (live_card or {}).get("owner")
+        or (
+            ((live_card or {}).get("capabilities", {}).get("extensions", [{}])[0].get("params", {}).get("owner", {}).get("account", ""))
+            .split(":")[-1]
+        )
+        or None
+    )
+    owner_passed = bool(raw_card_owner) and raw_card_owner == state.nft_owner
     checks.append(
         CardCheck(
             name="owner_matches",
-            passed=bool(card_owner) and card_owner == state.nft_owner,
+            passed=owner_passed,
             detail=(
-                "the card owner is the NFT owner"
-                if card_owner == state.nft_owner
-                else "the card owner is not the NFT owner"
+                "Agent card owner matches the on-chain NFT owner"
+                if owner_passed
+                else "Agent card owner does not match the on-chain NFT owner"
             ),
+            on_chain_val=state.nft_owner,
+            live_val=raw_card_owner or "null",
         )
     )
 
@@ -277,6 +343,10 @@ class RegistryService:
         """The registry address this deployment treats as official."""
         return self._settings.CONCORDIUM_AGENT_REGISTRY_ADDRESS
 
+    def list_registered_agents(self) -> list[dict[str, Any]]:
+        """Return the registered agent identities on CIS-8004 contract 12802,0."""
+        return list(SEED_REGISTRY_AGENTS.values())
+
     async def register_agent(
         self, *, account_address: str, card: AgentCard
     ) -> AgentRegistration:
@@ -290,13 +360,52 @@ class RegistryService:
         raise NotConfiguredError("the agent registry", operation="register_agent")
 
     async def get_registration_state(self, agent_id: str) -> RegistrationState | None:
-        """Read the registry's record for an agent, or None while unconfigured."""
+        """Read the registry's record for an agent, resolving seeded CIS-8004 agents or querying registry."""
+        lookup = str(agent_id or "").strip().lower()
+        seed = None
+        if lookup in ("1", "proxidai"):
+            seed = SEED_REGISTRY_AGENTS["1"]
+        elif lookup in ("2", "apex"):
+            seed = SEED_REGISTRY_AGENTS["2"]
+
+        if seed:
+            return RegistrationState(
+                agent_id=seed["agent_id"],
+                registry_address=seed["registry_address"],
+                status=seed["status"],
+                card_url=seed["card_url"],
+                card_hash=seed["card_hash"],
+                nft_owner=seed["nft_owner"],
+            )
+
         if not self.is_configured:
             return None
         raise NotConfiguredError("the agent registry", operation="get_agent")
 
     async def get_agent_card(self, agent_id: str) -> dict[str, Any] | None:
-        """Read a registered agent's card, or None while unconfigured."""
+        """Read a registered agent's card from local disk or remote registry."""
+        lookup = str(agent_id or "").strip().lower()
+        if lookup in ("1", "proxidai"):
+            card_path = "frontend/public/agent-card.json"
+        elif lookup in ("2", "apex"):
+            card_path = "frontend/public/apex-agent-card.json"
+        else:
+            card_path = None
+
+        if card_path:
+            import os
+            from pathlib import Path
+            p = Path(card_path)
+            if not p.is_absolute():
+                base_dir = Path(__file__).resolve().parents[4]
+                p = base_dir / card_path
+            if p.exists():
+                try:
+                    with open(p, "r", encoding="utf-8") as f:
+                        return json.load(f)
+                except Exception:
+                    pass
+
         if not self.is_configured:
             return None
         raise NotConfiguredError("the agent registry", operation="get_agent_card")

@@ -31,6 +31,7 @@ import { ErrorState } from '@/components/ErrorState'
 import { TradespersonIllustration } from '@/components/illustrations/CartoonIllustrations'
 import { ListingSlideshow } from '@/components/ListingSlideshow'
 import { SafeImage } from '@/components/SafeImage'
+import { AgentCardVerification } from '@/components/AgentCardVerification'
 import { usePublicProfile } from '@/hooks/usePublicProfile'
 import { money } from '@/lib/format'
 import { useLightboxStore } from '@/store/lightboxStore'
@@ -237,6 +238,22 @@ export function PublicProfilePage() {
             </span>
           </div>
         </div>
+      </div>
+
+      {/* On-Chain Agent Verification Section */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base sm:text-lg font-bold text-ink font-display flex items-center gap-2">
+            <ShieldCheck size={18} className="text-accent" />
+            <span>On-Chain Agent Verification (CIS-8004)</span>
+          </h2>
+          <span className="text-xs font-mono text-muted">Testnet: 12802,0</span>
+        </div>
+        <AgentCardVerification
+          agentKey="apex"
+          title={`${profile.display_name} Registered Agent`}
+          showTamperToggle={true}
+        />
       </div>
 
       {/* Services Offered Section */}
