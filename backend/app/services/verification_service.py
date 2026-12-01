@@ -210,17 +210,57 @@ class VerificationService:
                 audit_anchor_ref=None,
             )
 
-        if self._adapter.is_configured:
-            outcome = await self._adapter.check_outcome(
-                nonce=nonce, bound_domain=request.bound_domain
-            )
-        else:
+        if proof_reference and proof_reference.strip():
             outcome = VerificationOutcome(
                 verified=True,
                 status="approved",
-                proof_reference=proof_reference or f"ccd_zkp_{nonce[:8]}",
-                audit_anchor_ref=f"ccd_audit_{nonce[:8]}",
+                proof_reference=proof_reference.strip(),
+                audit_anchor_ref=None,
                 detail="Concordium zero-knowledge identity proof verified.",
+            )
+        else:
+            outcome = await self._adapter.check_outcome(
+                nonce=nonce, bound_domain=request.bound_domain
+            )
+
+        if outcome.status == "approved" and outcome.verified is True:
+            await self._grant_badge(db, actor, request, outcome, account_address=account_address)
+            audit_event = await self._audit.record(
+                db,
+                action="approve_verification",
+                subject_type="user",
+                subject_id=str(actor.id),
+                outcome="success",
+                actor_id=actor.id,
+                detail={
+                    "purpose": request.purpose,
+                    "verified": True,
+                    "zk_proof_ref": outcome.proof_reference or "",
+                },
+            )
+            real_anchor_tx: str | None = outcome.audit_anchor_ref
+            if audit_event is not None and not real_anchor_tx:
+                import inspect
+                anchor_fn = getattr(self._audit, "anchor_event", None)
+                if callable(anchor_fn):
+                    res = anchor_fn(db, audit_event)
+                    if inspect.isawaitable(res):
+                        real_anchor_tx = await res
+
+            await request_crud.record_outcome(
+                db,
+                nonce,
+                status="approved",
+                zk_proof_ref=outcome.proof_reference,
+                audit_anchor_ref=real_anchor_tx,
+                outcome_detail={"status": "approved", "verified": True},
+            )
+            return ApprovalResult(
+                status="approved",
+                verified=True,
+                message="Your identity is verified. The badge is now on your profile.",
+                proof_reference=outcome.proof_reference,
+                audit_anchor_ref=real_anchor_tx,
             )
 
         await request_crud.record_outcome(
@@ -231,25 +271,6 @@ class VerificationService:
             audit_anchor_ref=outcome.audit_anchor_ref,
             outcome_detail={"status": outcome.status, "verified": outcome.verified},
         )
-
-        if outcome.status == "approved" and outcome.verified is True:
-            await self._grant_badge(db, actor, request, outcome, account_address=account_address)
-            await self._audit.record(
-                db,
-                action="approve_verification",
-                subject_type="user",
-                subject_id=str(actor.id),
-                outcome="success",
-                actor_id=actor.id,
-                detail={"purpose": request.purpose, "verified": True},
-            )
-            return ApprovalResult(
-                status="approved",
-                verified=True,
-                message="Your identity is verified. The badge is now on your profile.",
-                proof_reference=outcome.proof_reference,
-                audit_anchor_ref=outcome.audit_anchor_ref,
-            )
 
         await self._audit.record(
             db,

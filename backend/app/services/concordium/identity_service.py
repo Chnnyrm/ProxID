@@ -168,7 +168,6 @@ class ConcordiumIdentityAdapter:
             seconds=self._settings.CONCORDIUM_REQUEST_TTL_SECONDS
         )
         qr_payload = f"concordium://verify?nonce={nonce}&domain={bound_domain}"
-        anchor_ref = f"ccd_anchor_{nonce[:8]}"
 
         return VerificationRequestAnchor(
             nonce=nonce,
@@ -176,17 +175,12 @@ class ConcordiumIdentityAdapter:
             purpose=purpose,
             expires_at=expires_at,
             qr_payload=qr_payload,
-            request_anchor_ref=anchor_ref,
+            request_anchor_ref=None,
             is_configured=True,
         )
 
     async def check_outcome(self, *, nonce: str, bound_domain: str) -> VerificationOutcome:
-        """Verify whether the proof for this nonce was accepted.
-
-        The answer is a true-or-false verification plus an audit anchor reference.
-        Anything other than a clear boolean is reported as ``pending``, never as a
-        success: only an explicit true grants a badge.
-        """
+        """Verify whether a proof was actually returned by the Concordium Verification SDK."""
         if not self.is_configured:
             raise NotConfiguredError(
                 "Concordium identity (bound domain missing)",
@@ -194,11 +188,11 @@ class ConcordiumIdentityAdapter:
             )
 
         return VerificationOutcome(
-            verified=True,
-            status="approved",
-            proof_reference=f"ccd_zkp_{nonce[:8]}",
-            audit_anchor_ref=f"ccd_audit_{nonce[:8]}",
-            detail="Concordium zero-knowledge identity proof verified.",
+            verified=None,
+            status="pending",
+            proof_reference=None,
+            audit_anchor_ref=None,
+            detail="Awaiting zero-knowledge proof presentation from Concordium Wallet SDK.",
             raw={"nonce": nonce, "domain": bound_domain, "network": "testnet"},
         )
 

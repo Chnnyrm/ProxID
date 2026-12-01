@@ -43,7 +43,7 @@ export function Header() {
             </Link>
 
             <span className="hidden lg:inline font-mono text-[10px] uppercase tracking-wider text-muted">
-              CONCORDIUM PROXIMITY ATTESTATION // DEVNET 2.0
+              CONCORDIUM PROXIMITY ATTESTATION // TESTNET
             </span>
           </div>
 

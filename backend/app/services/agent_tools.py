@@ -568,9 +568,9 @@ async def _tool_hire_provider(
             "note": f"Provider successfully hired for job '{job.title}'. Room is now assigned.",
         }
     except ApplicationError as exc:
-        return {"ok": False, "status": "not_configured", "error": exc.external_message}
+        return {"ok": False, "status": "failed", "error": exc.external_message}
     except Exception as exc:
-        return {"ok": False, "status": "not_configured", "error": f"Could not hire provider: {exc}"}
+        return {"ok": False, "status": "failed", "error": f"Could not hire provider: {exc}"}
 
 
 async def _tool_request_identity_verification(
@@ -604,9 +604,9 @@ async def _tool_request_identity_verification(
             "note": f"Verification challenge created (nonce: {req.nonce[:8]}...). Open Concordium ID App or /profile to approve.",
         }
     except ApplicationError as exc:
-        return {"ok": False, "status": "not_configured", "error": exc.external_message}
+        return {"ok": False, "status": "failed", "error": exc.external_message}
     except Exception as exc:
-        return {"ok": False, "status": "not_configured", "error": f"Verification challenge failed: {exc}"}
+        return {"ok": False, "status": "failed", "error": f"Verification challenge failed: {exc}"}
 
 
 async def _tool_accept_job(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -829,12 +829,13 @@ async def _tool_pay_for_service(
         }
 
     # 1. Check verified Concordium identity and attributable human consent
-    verified_account = (
-        context.user.concordium_account_address
-        or context.user.concordium_address
-        or (f"zkp:{context.user.concordium_zk_proof_ref}" if context.user.concordium_zk_proof_ref else None)
-    )
-    if not context.user.concordium_verified:
+    user_verified = bool(getattr(context.user, "concordium_verified", False))
+    user_acct = getattr(context.user, "concordium_account_address", None)
+    user_addr = getattr(context.user, "concordium_address", None)
+    user_zkp = getattr(context.user, "concordium_zk_proof_ref", None)
+    verified_account = user_acct or user_addr or (f"zkp:{user_zkp}" if user_zkp else None)
+
+    if not user_verified:
         return {
             "ok": False,
             "requires_verification": True,
@@ -859,7 +860,7 @@ async def _tool_pay_for_service(
             "requires_consent": True,
             "status": "consent_required",
             "verified_account": verified_account,
-            "zk_proof_ref": context.user.concordium_zk_proof_ref,
+            "zk_proof_ref": user_zkp,
             "amount": amount_ccd,
             "asset": "CCD",
             "recipient_account": recipient,
@@ -911,7 +912,7 @@ async def _tool_pay_for_service(
         context.db,
         actor_id=context.user.id,
         verified_account=verified_account,
-        zk_proof_ref=context.user.concordium_zk_proof_ref,
+        zk_proof_ref=user_zkp,
         verified=True,
         scope="agent_pay_for_service",
         consent_payload=consent_terms,
@@ -928,7 +929,7 @@ async def _tool_pay_for_service(
     consent_record = {
         "audit_event_id": str(consent_event.id),
         "verified_account": verified_account,
-        "zk_proof_ref": context.user.concordium_zk_proof_ref,
+        "zk_proof_ref": user_zkp,
         "consent_hash": (consent_event.detail or {}).get("consent_hash"),
         "payload_hash": consent_event.payload_hash,
         "anchor_tx_hash": consent_event.anchor_tx_hash,
@@ -1237,9 +1238,9 @@ _TOOL_TABLE: dict[str, dict[str, Any]] = {
     },
     "initiate_x402_payment": {
         "description": (
-            "Start an x402 payment for a job the user posted. The agent never moves money: "
-            "this creates a payment record the human acts on. The rail is not connected in "
-            "this build, so it reports not_configured. Never claim a payment happened."
+            "Start an x402 payment requirement for a job the user posted. Creates a payment "
+            "record that can be verified and settled; reports not_configured honestly if "
+            "facilitator credentials are absent. Never invent a transaction hash."
         ),
         "parameters": {
             "type": "object",
@@ -1257,8 +1258,8 @@ _TOOL_TABLE: dict[str, dict[str, Any]] = {
     },
     "settle_x402_payment": {
         "description": (
-            "Settle a payment record the user owns. The rail is not connected in this build, "
-            "so it reports not_configured and no hash exists."
+            "Settle an initiated x402 payment record on Concordium testnet. Reports "
+            "not_configured or missing signature honestly; no hash exists until settled."
         ),
         "parameters": {
             "type": "object",

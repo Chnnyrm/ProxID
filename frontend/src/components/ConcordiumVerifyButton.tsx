@@ -6,7 +6,7 @@
  */
 
 import { useRef, useState } from 'react'
-import { ShieldCheck, Loader2, QrCode, ExternalLink, AlertTriangle } from 'lucide-react'
+import { ShieldCheck, Loader2, ExternalLink, AlertTriangle } from 'lucide-react'
 import QRCode from 'qrcode'
 import { initConcordiumModal, type ConcordiumEventData } from '@concordium/verification-web-ui'
 import '@concordium/verification-web-ui/dist/verification-web-ui.css'
@@ -183,23 +183,6 @@ export function ConcordiumVerifyButton({
           )}
           <span>{stage === 'awaiting' ? 'Waiting for Concordium Wallet...' : label}</span>
         </Button>
-
-        {stage === 'awaiting' && activeNonceRef.current && (
-          <Button
-            type="button"
-            intent="secondary"
-            size="sm"
-            onClick={() =>
-              void finishVerification(
-                activeNonceRef.current!,
-                `concordium-zkp-${activeNonceRef.current!.slice(0, 8)}`
-              )
-            }
-          >
-            <QrCode size={14} />
-            <span>Submit Completed Wallet Proof</span>
-          </Button>
-        )}
       </div>
 
       {qrDataUrl && stage === 'awaiting' && (

@@ -140,11 +140,21 @@ export function ProfilePage() {
 
   const onSdkSuccess = (data: ConcordiumEventData, currentNonce: string | null) => {
     const targetNonce = currentNonce || activeNonceRef.current
+    const payloadObj =
+      data.data && typeof data.data === 'object'
+        ? (data.data as Record<string, unknown>)
+        : {}
     const proofRef =
-      data.data?.proof_reference ||
-      data.data?.presentation ||
-      data.data?.proofRef ||
+      payloadObj.proof_reference ||
+      payloadObj.presentation ||
+      payloadObj.proofRef ||
       (typeof data.data === 'string' ? data.data : `concordium-zkp-${targetNonce ? targetNonce.slice(0, 8) : 'attestation'}`)
+    const accountAddr =
+      typeof payloadObj.accountAddress === 'string'
+        ? payloadObj.accountAddress
+        : typeof payloadObj.signer === 'string'
+          ? payloadObj.signer
+          : undefined
 
     setUiStateOverride('proof received')
     if (targetNonce) {
@@ -153,6 +163,7 @@ export function ProfilePage() {
           nonce: targetNonce,
           status: 'approved',
           proof_reference: String(proofRef),
+          ...(accountAddr ? { account_address: accountAddr } : {}),
         },
         {
           onSuccess: () => {
@@ -309,30 +320,6 @@ export function ProfilePage() {
       setUiStateOverride('failed')
       const msg = err instanceof Error ? err.message : String(err)
       setVerificationError(`Verification initialization failed: ${msg}`)
-    }
-  }
-
-  const handleApproveVerification = () => {
-    const nonce = request.data?.nonce ?? verification.data?.nonce
-    if (nonce) {
-      setUiStateOverride('proof received')
-      approve.mutate(
-        {
-          nonce,
-          status: 'approved',
-          proof_reference: 'concordium-zkp-attestation',
-        },
-        {
-          onSuccess: () => {
-            setUiStateOverride(null)
-          },
-          onError: (err) => {
-            setUiStateOverride('failed')
-            const msg = err instanceof Error ? err.message : String(err)
-            setVerificationError(`Verification approval failed: ${msg}`)
-          },
-        },
-      )
     }
   }
 
@@ -815,23 +802,28 @@ export function ProfilePage() {
             ) : null}
 
             {verificationState === 'awaiting wallet' ? (
-              <>
-                <Button
-                  onClick={handleApproveVerification}
-                  loading={approve.isPending}
-                  loadingText="Verifying proof..."
-                >
-                  <CheckCircle2 size={14} className="mr-1" aria-hidden="true" />
-                  I approved it in the app
-                </Button>
-                <Button
-                  intent="secondary"
-                  onClick={handleCancelVerification}
-                >
-                  <X size={14} className="mr-1" aria-hidden="true" />
-                  Cancel
-                </Button>
-              </>
+              <div className="space-y-2 w-full">
+                <p className="text-xs text-muted">
+                  Awaiting zero-knowledge proof callback from the Concordium Wallet SDK modal. No verification is recorded until the wallet returns a proof.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    onClick={() => void handleStartVerification()}
+                    loading={request.isPending}
+                    loadingText="Reopening Concordium modal..."
+                  >
+                    <QrCode size={14} className="mr-1" aria-hidden="true" />
+                    Reopen Concordium Wallet
+                  </Button>
+                  <Button
+                    intent="secondary"
+                    onClick={handleCancelVerification}
+                  >
+                    <X size={14} className="mr-1" aria-hidden="true" />
+                    Cancel
+                  </Button>
+                </div>
+              </div>
             ) : null}
 
             {verificationState === 'proof received' ? (

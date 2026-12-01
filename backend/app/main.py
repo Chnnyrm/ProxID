@@ -67,9 +67,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version="2.0.0",
         description=(
             "Hyper-local services marketplace. Providers carry a Concordium zero-knowledge "
-            "proof of personhood, the agent is registered with a CIS-8004 agent card, and "
-            "payments settle over x402. The Concordium integration is not configured in this "
-            "build: those endpoints answer not_configured and attempt no network call."
+            "proof of personhood, autonomous agents are verified via CIS-8004 (12802,0), "
+            "Article 12 audit hashes anchor via RegisterData, and payments settle over x402 "
+            "on Concordium testnet. Unconfigured optional credentials fail closed with not_configured."
         ),
         lifespan=lifespan,
         docs_url="/docs" if resolved.APP_ENV != "production" else None,

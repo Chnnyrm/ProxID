@@ -599,6 +599,18 @@ export function AgentPage() {
             agentKey={inspectedAgent}
             onClose={() => setShowRegistryModal(false)}
           />
+
+          {identity.data?.note && (
+            <div className="rounded-xl border border-line bg-surface p-3 text-xs text-muted space-y-1">
+              <p className="font-semibold text-ink">Honest Protocol Boundaries</p>
+              <p>{identity.data.note}</p>
+              {card.data?.spending_limits && (
+                <p className="font-mono text-[11px]">
+                  Spending caps ({card.data.spending_limits.per_payment_cap} CCD per payment / {card.data.spending_limits.daily_cap} CCD daily): {card.data.spending_limits.enforced_by}.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
 

@@ -73,8 +73,10 @@ def extract_coordinates(location_value: Any) -> tuple[float | None, float | None
         try:
             shape = to_shape(location_value)
             return float(shape.y), float(shape.x)
-        except Exception:  # noqa: BLE001 - a bad geometry is not a crash
-            return None, None
+        except Exception:  # noqa: BLE001 - fall back to WKT text parsing when shapely is absent
+            if not isinstance(location_value, WKTElement):
+                return None, None
+            location_value = location_value.data
 
     match = re.search(r"POINT\s*\(\s*(-?[\d.]+)\s+(-?[\d.]+)\s*\)", str(location_value), re.IGNORECASE)
     if match:

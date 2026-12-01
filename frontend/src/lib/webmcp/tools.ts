@@ -4,7 +4,7 @@
  * Ported from the previous project's registry. Kept: search_providers,
  * get_provider_reputation, post_job, accept_job, send_message. The wallet and escrow tools
  * are gone; in their place are initiate_x402_payment and settle_x402_payment, which call
- * the backend endpoints that answer `not_configured` in this build.
+ * the Concordium x402 backend endpoints (failing closed with `not_configured` if unconfigured).
  *
  * Nothing here touches the DOM, React or a fetch: the HTTP client and the current-user
  * getter are injected, so every tool is testable with a fake client and the whole surface
@@ -451,9 +451,9 @@ export function createWebMCPTools(deps: ToolDeps): WebMCPTool[] {
     {
       name: 'initiate_x402_payment',
       description:
-        'Ask the x402 rail for a payment requirement on a job the person posted. The agent can never move ' +
-        'money: this creates a record a human acts on. In this build the rail is not configured, so it ' +
-        'answers not_configured. Never claim a payment happened.',
+        'Ask the x402 rail for a payment requirement on a job the person posted. Creates a payment ' +
+        'record a human acts on; answers not_configured honestly if facilitator credentials are absent. ' +
+        'Never claim a payment happened without a settled transaction hash.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -501,8 +501,8 @@ export function createWebMCPTools(deps: ToolDeps): WebMCPTool[] {
     {
       name: 'settle_x402_payment',
       description:
-        'Settle a payment record the person owns. In this build the rail is not configured, so it answers ' +
-        'not_configured and no hash exists. Never claim a settlement.',
+        'Settle a payment record the person owns on Concordium testnet. Answers not_configured or ' +
+        'missing signature honestly if unavailable. Never invent a settlement hash.',
       inputSchema: {
         type: 'object',
         properties: {

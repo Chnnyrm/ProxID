@@ -1,9 +1,8 @@
 /**
- * The x402 payment panel's behaviour.
+ * The x402 Verify & Pay panel's behaviour.
  *
- * The server answers `not_configured` in this build. The hook surfaces that answer as a
- * state, not an error, because "the rail is not connected" is information a judge should
- * read plainly rather than see dressed up as a failure.
+ * When credentials are absent the server answers `not_configured` and the hook surfaces
+ * that state plainly rather than dressing it up as success.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'

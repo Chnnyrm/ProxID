@@ -19,7 +19,7 @@ export type JobStatus =
 
 export type MessageAuthor = 'client' | 'provider' | 'system' | 'agent'
 
-export type X402Status = 'not_configured' | 'pending' | 'settled' | 'failed' | 'demo'
+export type X402Status = 'not_configured' | 'pending' | 'settled' | 'failed' | 'demo' | 'verification_required'
 
 export type VerificationStatus =
   | 'pending'

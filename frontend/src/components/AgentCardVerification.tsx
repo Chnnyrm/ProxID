@@ -258,7 +258,7 @@ export function AgentCardVerification({
           {showTamperToggle && (
             <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-muted text-[11px]">
-                Test Pass 11 card tampering defense against CIS-8004 registry:
+                Inspect live CIS-8004 hash mismatch detection when a fetched card is modified:
               </span>
               <button
                 type="button"
@@ -269,7 +269,7 @@ export function AgentCardVerification({
                     : 'border-line bg-surface text-ink hover:bg-sunken'
                 }`}
               >
-                {tamper ? 'Reset to Untampered Card' : 'Simulate Tampering Attack'}
+                {tamper ? 'Restore Authentic Card' : 'Demonstrate Tampering Mismatch'}
               </button>
             </div>
           )}
