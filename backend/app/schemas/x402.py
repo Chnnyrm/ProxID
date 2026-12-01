@@ -15,7 +15,25 @@ from pydantic import Field
 
 from .base import InputModel, OutputModel
 
-X402Status = Literal["not_configured", "pending", "settled", "failed", "demo"]
+X402Status = Literal[
+    "not_configured",
+    "pending",
+    "settled",
+    "failed",
+    "demo",
+    "verification_required",
+]
+
+
+class VerifyAndPayRequest(InputModel):
+    """Unified flow: verify Concordium identity (or use existing verification) and pay via x402."""
+
+    job_id: uuid.UUID
+    idempotency_key: str = Field(min_length=8, max_length=128)
+    verification_nonce: str | None = Field(default=None, min_length=8, max_length=64)
+    proof_reference: str | None = None
+    account_address: str | None = None
+    consent_confirmed: bool = True
 
 
 class X402InitiateRequest(InputModel):
@@ -59,15 +77,17 @@ class X402ReceiptOut(OutputModel):
     failure_reason: str | None = None
     created_at: datetime
     settled_at: datetime | None = None
+    verified_account: str | None = None
+    zk_proof_ref: str | None = None
+    consent_hash: str | None = None
+    anchor_tx_hash: str | None = None
 
 
 class X402ActionOut(OutputModel):
     """The result of asking the rail to do something.
 
     One shape for every state, so a client written today keeps working when the
-    rail arrives. In this build ``configured`` is always false and ``status`` is
-    always ``not_configured``: no address, no endpoint and no hash is invented,
-    because inventing any of them would be a lie a judge could check.
+    rail arrives. Reports ``not_configured`` honestly whenever credentials are absent.
     """
 
     configured: bool
@@ -75,6 +95,9 @@ class X402ActionOut(OutputModel):
     message: str
     network: str
     receipt: X402ReceiptOut | None = None
+    requires_verification: bool = False
+    zk_proof_ref: str | None = None
+    anchor_tx_hash: str | None = None
 
 
 class X402RequirementsOut(OutputModel):

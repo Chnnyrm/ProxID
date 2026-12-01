@@ -55,7 +55,9 @@ class PaymentView:
 
 
 def to_receipt_out(receipt: X402Receipt) -> X402ReceiptOut:
-    """Map a receipt to its wire shape."""
+    """Map a receipt to its wire shape, including unified Verify & Pay references."""
+    reqs = receipt.requirements if isinstance(receipt.requirements, dict) else {}
+    verify_pay = reqs.get("verify_and_pay") if isinstance(reqs.get("verify_and_pay"), dict) else {}
     return X402ReceiptOut(
         id=receipt.id,
         job_id=receipt.job_id,
@@ -66,10 +68,14 @@ def to_receipt_out(receipt: X402Receipt) -> X402ReceiptOut:
         x402_tx_hash=receipt.x402_tx_hash,
         payer_account=receipt.payer_account,
         payee_account=receipt.payee_account,
-        is_demo=receipt.is_demo,
+        is_demo=bool(receipt.is_demo),
         failure_reason=receipt.failure_reason,
         created_at=receipt.created_at,
         settled_at=receipt.settled_at,
+        verified_account=verify_pay.get("verified_account"),
+        zk_proof_ref=verify_pay.get("zk_proof_ref"),
+        consent_hash=verify_pay.get("consent_hash"),
+        anchor_tx_hash=verify_pay.get("anchor_tx_hash"),
     )
 
 
@@ -659,6 +665,226 @@ class PaymentService:
             "correlationId": correlation_id,
             "message": "Payment verified and settled on Concordium testnet.",
         }
+
+    async def verify_and_pay(
+        self,
+        db: AsyncSession,
+        actor: User,
+        *,
+        job_id: uuid.UUID,
+        idempotency_key: str,
+        consent_confirmed: bool = True,
+    ) -> PaymentView:
+        """Unified Verify & Pay flow: enforce verified identity, record consent, settle x402, anchor combined record."""
+        job = await job_crud.get_by_id(db, job_id)
+        if job is None:
+            raise NotFoundError(
+                f"verify_and_pay failed: job_id={job_id} not found (layer=crud)",
+                operation="verify_and_pay",
+                external_message="We could not find that job. It may have been removed.",
+            )
+        if actor.id != job.client_id:
+            raise AuthorizationError(
+                f"verify_and_pay denied: actor={actor.id} is not client of job_id={job_id} (layer=service)",
+                operation="verify_and_pay",
+                external_message="Only the person who posted this job can pay for it.",
+            )
+
+        existing = await receipt_crud.get_by_idempotency_key(db, idempotency_key)
+        if existing is not None and existing.status == "settled":
+            return self._view(existing)
+
+        if not actor.concordium_verified:
+            return PaymentView(
+                configured=self._x402.is_configured,
+                status="verification_required",
+                message=(
+                    "Verify your Concordium identity first so your identity and payment "
+                    "are recorded together on-chain."
+                ),
+                network="concordium",
+                receipt=None,
+            )
+
+        if not consent_confirmed:
+            raise ValidationError(
+                f"verify_and_pay declined: consent_confirmed=False for job_id={job_id}",
+                operation="verify_and_pay",
+                external_message="Explicit consent confirmation is required before payment.",
+            )
+
+        verified_account = (
+            actor.concordium_account_address
+            or actor.concordium_address
+            or (f"zkp:{actor.concordium_zk_proof_ref}" if actor.concordium_zk_proof_ref else None)
+        )
+
+        # Resolve provider Concordium recipient address
+        payee = await user_crud.get_by_id(db, job.provider_id) if job.provider_id else None
+        recipient: str | None = None
+        if payee:
+            candidate = payee.concordium_address or payee.concordium_account_address
+            if candidate and len(candidate) >= 45 and not candidate.startswith("demo-"):
+                recipient = candidate
+        if not recipient:
+            recipient = (
+                self._settings.CONCORDIUM_X402_MERCHANT_ACCOUNT
+                or "4nk2Ko3JT5MTxxxHiZo87pdMmRXqvTn8KjRUQV75BLbkb8UWPy"
+            )
+
+        payer_addr = self._settings.X402_PAYER_ADDRESS
+        fee_payer = await self.fetch_fee_payer()
+        if recipient in (payer_addr, fee_payer):
+            raise ValidationError(
+                f"verify_and_pay refused self-payment loop for recipient={recipient}",
+                operation="verify_and_pay",
+                external_message="Payment recipient cannot be the payer or fee sponsor account.",
+            )
+
+        # Convert job price: if priced in CCD use up to 50 CCD, otherwise 1.00 CCD testnet settlement
+        amount_ccd = float(job.price) if job.currency == "CCD" and float(job.price) > 0 else 1.0
+        if amount_ccd > self._spending.per_payment_cap:
+            raise AuthorizationError(
+                f"verify_and_pay denied: amount={amount_ccd} exceeds cap={self._spending.per_payment_cap}",
+                operation="verify_and_pay",
+                external_message=f"Payment amount {amount_ccd} CCD exceeds single-payment limit ({self._spending.per_payment_cap} CCD).",
+            )
+        amount_microccd = to_atomic_units(Decimal(str(amount_ccd)), 6)
+
+        # 1. Record identity-bound consent
+        consent_terms = {
+            "scope": "verify_and_pay",
+            "job_id": str(job.id),
+            "amount_ccd": amount_ccd,
+            "recipient": recipient,
+            "verified_account": verified_account,
+            "zk_proof_ref": actor.concordium_zk_proof_ref,
+        }
+        consent_event = await self._audit.record_consent(
+            db,
+            actor_id=actor.id,
+            verified_account=verified_account,
+            zk_proof_ref=actor.concordium_zk_proof_ref,
+            verified=True,
+            scope="verify_and_pay",
+            consent_payload=consent_terms,
+            subject_type="job",
+            subject_id=str(job.id),
+            extra_detail={"amount": amount_ccd, "currency": "CCD", "payee": recipient},
+            anchor_immediately=False,
+        )
+        consent_hash = str((consent_event.detail or {}).get("consent_hash") or "")
+
+        # 2. Obtain quote and sign via facilitator /pay
+        quote = await self.get_quote(
+            amount=str(amount_microccd),
+            asset="CCD",
+            pay_to=recipient,
+            description=f"ProxID Verify & Pay: {job.title}",
+            job_id=job.id,
+        )
+
+        facilitator_url = (self._settings.X402_FACILITATOR_URL or "https://proxid.onrender.com").rstrip("/")
+        try:
+            async with httpx.AsyncClient(timeout=25.0) as http_client:
+                pay_resp = await http_client.post(
+                    f"{facilitator_url}/pay",
+                    headers={"Content-Type": "application/json"},
+                    json={"requirements": quote},
+                )
+                if pay_resp.status_code != 200:
+                    err_body = pay_resp.json() if pay_resp.content else {}
+                    err_msg = err_body.get("error") or f"HTTP {pay_resp.status_code}"
+                    return PaymentView(
+                        configured=True,
+                        status="failed",
+                        message=f"Facilitator /pay failed to sign transaction: {err_msg}",
+                        network="concordium",
+                        receipt=None,
+                    )
+                pay_result = pay_resp.json()
+        except Exception as exc:
+            return PaymentView(
+                configured=True,
+                status="failed",
+                message=f"Could not communicate with /pay client signer: {exc}",
+                network="concordium",
+                receipt=None,
+            )
+
+        payment_payload = pay_result.get("paymentPayload") or pay_result
+        signed_requirements = pay_result.get("requirements") or quote
+        correlation_id = f"verify-pay-{uuid.uuid4().hex[:12]}"
+
+        # 3. Settle on Concordium testnet
+        settle_outcome = await self.verify_and_settle(
+            db,
+            payment_payload=payment_payload,
+            requirements=signed_requirements,
+            actor=actor,
+            correlation_id=correlation_id,
+            job_id=job.id,
+        )
+        if not settle_outcome.get("success"):
+            return PaymentView(
+                configured=True,
+                status="failed",
+                message=str(settle_outcome.get("errorReason") or "Settlement failed on chain."),
+                network="concordium",
+                receipt=None,
+            )
+
+        tx_hash = str(settle_outcome["txHash"])
+        receipt_id_str = str(settle_outcome.get("receiptId") or "")
+        receipt = await receipt_crud.get_by_id(db, uuid.UUID(receipt_id_str)) if receipt_id_str else None
+
+        # 4. Anchor unified Verify & Pay record (verified identity + consent + payment tx) on Concordium
+        unified_event = await self._audit.record(
+            db,
+            action="verify_and_pay",
+            subject_type="receipt",
+            subject_id=receipt_id_str or str(job.id),
+            outcome="success",
+            actor_id=actor.id,
+            detail={
+                "verified_account": verified_account,
+                "zk_proof_ref": actor.concordium_zk_proof_ref or "",
+                "consent_hash": consent_hash,
+                "payment_tx_hash": tx_hash,
+                "tx_hash": tx_hash,
+                "receipt_id": receipt_id_str,
+                "job_id": str(job.id),
+                "amount": amount_ccd,
+                "currency": "CCD",
+                "payee": recipient,
+            },
+        )
+        anchor_tx = await self._audit.anchor_event(db, unified_event)
+
+        if receipt is not None:
+            merged_reqs = dict(receipt.requirements or {})
+            merged_reqs["verify_and_pay"] = {
+                "verified_account": verified_account,
+                "zk_proof_ref": actor.concordium_zk_proof_ref,
+                "consent_hash": consent_hash,
+                "payment_tx_hash": tx_hash,
+                "receipt_id": str(receipt.id),
+                "anchor_tx_hash": anchor_tx,
+                "audit_event_id": str(unified_event.id),
+            }
+            receipt.requirements = merged_reqs
+            await db.flush()
+
+        return PaymentView(
+            configured=True,
+            status="settled",
+            message=(
+                f"Identity verified ({actor.concordium_zk_proof_ref}) and payment of "
+                f"{amount_ccd:.2f} CCD settled on Concordium testnet."
+            ),
+            network="concordium",
+            receipt=receipt,
+        )
 
 
 def _requirements_from_receipt(

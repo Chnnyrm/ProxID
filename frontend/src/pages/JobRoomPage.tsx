@@ -496,13 +496,14 @@ export function JobRoomPage() {
             </CardBody>
           </Card>
 
-          {/* Payment Panel */}
+          {/* Unified Verify & Pay Panel */}
           {isClient || isProvider ? (
             <PaymentPanel
               jobId={job.id}
               amount={job.price}
               currency={job.currency}
               jobTxHash={job.x402_tx_hash}
+              canPay={canPay}
             />
           ) : null}
 
@@ -564,12 +565,6 @@ export function JobRoomPage() {
               )}
             </CardBody>
           </Card>
-
-          {canPay ? (
-            <p className="rounded-xl border border-dashed border-line p-3 text-xs text-muted">
-              The payment panel records an x402 receipt for settlement. The live chain rail is not configured in this build.
-            </p>
-          ) : null}
         </div>
       </div>
     </div>

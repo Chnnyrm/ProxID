@@ -340,6 +340,10 @@ export interface X402Receipt {
   failure_reason: string | null
   created_at: string
   settled_at: string | null
+  verified_account?: string | null
+  zk_proof_ref?: string | null
+  consent_hash?: string | null
+  anchor_tx_hash?: string | null
 }
 
 export interface X402Action {
@@ -348,6 +352,9 @@ export interface X402Action {
   message: string
   network: string
   receipt: X402Receipt | null
+  requires_verification?: boolean
+  zk_proof_ref?: string | null
+  anchor_tx_hash?: string | null
 }
 
 export interface Verification {

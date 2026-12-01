@@ -312,19 +312,25 @@ class AuditService:
         )
 
         if anchor_immediately and verified:
-            try:
-                tx_hash = await self.anchor_hash(event.payload_hash)
-                if tx_hash:
-                    await audit_crud.update_anchor(db, event, anchor_tx_hash=tx_hash)
-            except NotConfiguredError:
-                pass
-            except Exception as err:
-                logger.warning(
-                    f"could not immediately anchor human consent {event.id}: {err}",
-                    extra={"operation": "anchor_human_consent", "event_id": str(event.id)},
-                )
+            await self.anchor_event(db, event)
 
         return event
+
+    async def anchor_event(self, db: AsyncSession, event: AuditEvent) -> str | None:
+        """Anchor one audit event's payload_hash via RegisterData without breaking the caller on transient failure."""
+        try:
+            tx_hash = await self.anchor_hash(event.payload_hash)
+            if tx_hash:
+                await audit_crud.update_anchor(db, event, anchor_tx_hash=tx_hash)
+                return tx_hash
+        except NotConfiguredError:
+            return None
+        except Exception as err:
+            logger.warning(
+                f"could not anchor audit event {event.id}: {err}",
+                extra={"operation": "anchor_audit_event", "event_id": str(event.id)},
+            )
+        return None
 
     async def anchor_pending(self, db: AsyncSession, *, limit: int = 100) -> AnchorResult:
         """Anchor the hashes of recent unanchored records with RegisterData on Concordium.

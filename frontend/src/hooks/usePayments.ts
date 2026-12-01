@@ -57,3 +57,32 @@ export function useSettlePayment(jobId: string) {
     },
   })
 }
+
+/** Unified Verify & Pay flow: identity verification + consent + x402 settlement. */
+export function useVerifyAndPay(jobId: string) {
+  const queryClient = useQueryClient()
+  return useMutation<
+    X402Action,
+    unknown,
+    {
+      verificationNonce?: string
+      proofReference?: string
+      accountAddress?: string
+      consentConfirmed?: boolean
+    }
+  >({
+    mutationFn: (input) =>
+      paymentService.verifyAndPay({
+        jobId,
+        idempotencyKey: idempotencyKey('verify-pay', jobId),
+        ...input,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: paymentKeys.status(jobId) })
+      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      void queryClient.invalidateQueries({ queryKey: ['users', 'me'] })
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      void queryClient.invalidateQueries({ queryKey: ['audit', 'trail'] })
+    },
+  })
+}

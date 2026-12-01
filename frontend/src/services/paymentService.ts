@@ -24,6 +24,24 @@ export const paymentService = {
       idempotency_key: idempotencyKey,
     }),
 
+  /** Unified Verify & Pay flow: identity proof + consent + x402 settlement + anchor. */
+  verifyAndPay: (payload: {
+    jobId: string
+    idempotencyKey: string
+    verificationNonce?: string
+    proofReference?: string
+    accountAddress?: string
+    consentConfirmed?: boolean
+  }): Promise<X402Action> =>
+    api.post<PaymentActionResponse>('/payments/x402/verify-and-pay', {
+      job_id: payload.jobId,
+      idempotency_key: payload.idempotencyKey,
+      ...(payload.verificationNonce ? { verification_nonce: payload.verificationNonce } : {}),
+      ...(payload.proofReference ? { proof_reference: payload.proofReference } : {}),
+      ...(payload.accountAddress ? { account_address: payload.accountAddress } : {}),
+      consent_confirmed: payload.consentConfirmed ?? true,
+    }),
+
   /** The latest payment record for a job, or nothing when none exists. */
   statusForJob: (jobId: string) => api.get<X402Receipt | null>(`/payments/x402/job/${jobId}`),
 
