@@ -92,6 +92,22 @@ try {
   if (anchorBadHash.status !== 400) fail(`/anchor must be 400 with invalid hash, got ${anchorBadHash.status}`)
   console.log('[OK] /anchor validates 32-byte hex hash format')
 
+  const regBadUri = await fetch(`http://127.0.0.1:${PORT}/register-agent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ agentUri: 'ftp://invalid-scheme' }),
+  })
+  if (regBadUri.status !== 400) fail(`/register-agent must reject non-http agentUri with 400, got ${regBadUri.status}`)
+  console.log('[OK] /register-agent validates agentUri format')
+
+  const regNoCreds = await fetch(`http://127.0.0.1:${PORT}/register-agent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ agentUri: 'https://proxid-psi.vercel.app/apex-agent-card.json' }),
+  })
+  if (regNoCreds.status !== 503) fail(`/register-agent must be 503 without sponsor credentials, got ${regNoCreds.status}`)
+  console.log('[OK] /register-agent refuses without sponsor credentials')
+
   const missing = await fetch(`http://127.0.0.1:${PORT}/nope`)
   if (missing.status !== 404) fail(`unknown routes must 404, got ${missing.status}`)
   console.log('[OK] unknown routes are 404 with the known list')
