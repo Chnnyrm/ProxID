@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from typing import Literal
 
@@ -23,6 +24,7 @@ class VerificationApproveIn(InputModel):
     status: Literal["approved", "refused", "cancelled"] = "approved"
     reason: str | None = None
     proof_reference: str | None = None
+    account_address: str | None = None
 
 
 class VerificationOut(OutputModel):
@@ -49,3 +51,29 @@ class ApprovalOut(OutputModel):
     message: str
     proof_reference: str | None = None
     audit_anchor_ref: str | None = None
+
+
+class ConsentRequestIn(InputModel):
+    """Record attributable human consent for a consequential action."""
+
+    scope: str = Field(min_length=2, max_length=64)
+    amount: float | None = None
+    asset: str | None = "CCD"
+    recipient: str | None = None
+    job_id: uuid.UUID | None = None
+    summary: str = ""
+
+
+class ConsentRecordOut(OutputModel):
+    """Result of recording human consent tied to a verified Concordium identity."""
+
+    consented: bool
+    requires_verification: bool = False
+    verified_account: str | None = None
+    zk_proof_ref: str | None = None
+    consent_hash: str | None = None
+    payload_hash: str | None = None
+    anchor_tx_hash: str | None = None
+    explorer_url: str | None = None
+    audit_event_id: str | None = None
+    message: str

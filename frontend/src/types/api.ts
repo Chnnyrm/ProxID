@@ -372,6 +372,54 @@ export interface Approval {
   audit_anchor_ref: string | null
 }
 
+export interface ConsentRequest {
+  scope: string
+  amount?: number | null
+  asset?: string | null
+  recipient?: string | null
+  job_id?: string | null
+  summary?: string
+}
+
+export interface ConsentRecord {
+  consented: boolean
+  requires_verification: boolean
+  verified_account: string | null
+  zk_proof_ref: string | null
+  consent_hash: string | null
+  payload_hash: string | null
+  anchor_tx_hash: string | null
+  explorer_url: string | null
+  audit_event_id: string | null
+  message: string
+}
+
+export interface AuditRecord {
+  id: string
+  action: string
+  subject_type: string
+  subject_id?: string | null
+  outcome: string
+  created_at: string | null
+  payload_hash: string
+  anchor_tx_hash: string | null
+  anchored_at: string | null
+  explorer_url: string | null
+  tamper_evident: boolean
+  verified_account?: string | null
+  zk_proof_ref?: string | null
+  consent_hash?: string | null
+  payment_tx_hash?: string | null
+  receipt_id?: string | null
+  detail?: Record<string, unknown>
+}
+
+export interface AuditTrailResponse {
+  article_12_architecture: string
+  total: number
+  records: AuditRecord[]
+}
+
 export interface MapConfig {
   tile_url: string
   attribution: string

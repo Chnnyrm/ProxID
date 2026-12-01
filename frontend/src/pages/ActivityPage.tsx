@@ -12,7 +12,7 @@
  * hash mathematically un-invertible while preserving tamper-evident proof of occurrence.
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   CheckCircle2,
   Clock,
@@ -26,56 +26,21 @@ import {
   AlertCircle,
   Database,
   Layers,
+  UserCheck,
 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { api } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
-
-interface AuditRecord {
-  id: string
-  action: string
-  subject_type: string
-  outcome: string
-  created_at: string | null
-  payload_hash: string
-  anchor_tx_hash: string | null
-  anchored_at: string | null
-  explorer_url: string | null
-  tamper_evident: boolean
-}
-
-interface AuditTrailResponse {
-  article_12_architecture: string
-  total: number
-  records: AuditRecord[]
-}
+import { useAnchorPendingAudit, useAuditTrail } from '@/hooks/useAudit'
 
 export function ActivityPage() {
   const { isSignedIn } = useAuth()
-  const [data, setData] = useState<AuditTrailResponse | null>(null)
-  const [loading, setLoading] = useState<boolean>(true)
-  const [anchoring, setAnchoring] = useState<boolean>(false)
+  const { data, isLoading, isFetching, error: queryError, refetch } = useAuditTrail(50, 0)
+  const anchorMutation = useAnchorPendingAudit()
+
   const [copiedHash, setCopiedHash] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
-
-  const fetchTrail = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await api.get<AuditTrailResponse>('/audit/trail?limit=50')
-      setData(res)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load audit trail')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void fetchTrail()
-  }, [fetchTrail])
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const handleCopy = (text: string) => {
     void navigator.clipboard.writeText(text)
@@ -86,24 +51,20 @@ export function ActivityPage() {
   }
 
   const handleAnchorPending = async () => {
-    setAnchoring(true)
     setStatusMsg(null)
-    setError(null)
+    setActionError(null)
     try {
-      const res = await api.post<{ anchored: number; batch_reference: string | null }>(
-        '/audit/anchor-pending?limit=50'
-      )
+      const res = await anchorMutation.mutateAsync(50)
       setStatusMsg(`Successfully anchored ${res.anchored} pending event(s) to Concordium.`)
-      await fetchTrail()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Anchoring failed')
-    } finally {
-      setAnchoring(false)
+      setActionError(err instanceof Error ? err.message : 'Anchoring failed')
     }
   }
 
   const anchoredCount = data?.records.filter((r) => r.anchor_tx_hash).length ?? 0
   const pendingCount = (data?.total ?? 0) - anchoredCount
+  const displayError =
+    actionError ?? (queryError instanceof Error ? queryError.message : null)
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
@@ -125,23 +86,23 @@ export function ActivityPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={fetchTrail}
-            disabled={loading}
+            onClick={() => void refetch()}
+            disabled={isFetching}
             className="flex items-center gap-1.5"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
 
           {isSignedIn && (
             <Button
               size="sm"
-              onClick={handleAnchorPending}
-              disabled={anchoring || loading || pendingCount === 0}
+              onClick={() => void handleAnchorPending()}
+              disabled={anchorMutation.isPending || isLoading || pendingCount === 0}
               className="flex items-center gap-1.5"
             >
               <Sparkles className="h-4 w-4" />
-              {anchoring ? 'Anchoring...' : `Anchor Pending (${pendingCount})`}
+              {anchorMutation.isPending ? 'Anchoring...' : `Anchor Pending (${pendingCount})`}
             </Button>
           )}
         </div>
@@ -154,10 +115,10 @@ export function ActivityPage() {
         </div>
       )}
 
-      {error && (
+      {displayError && (
         <div className="mb-6 flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
           <AlertCircle className="h-5 w-5 shrink-0" />
-          <span>{error}</span>
+          <span>{displayError}</span>
         </div>
       )}
 
@@ -241,88 +202,126 @@ export function ActivityPage() {
           <span className="font-mono text-xs text-muted">Concordium Testnet</span>
         </div>
 
-        {loading && !data ? (
+        {isLoading && !data ? (
           <div className="p-12 text-center text-sm text-muted">
             <RefreshCw className="mx-auto h-6 w-6 animate-spin text-muted" />
             <p className="mt-2">Reading cryptographically anchored events...</p>
           </div>
         ) : data && data.records.length > 0 ? (
           <div className="divide-y divide-line overflow-x-auto">
-            {data.records.map((rec) => (
-              <div
-                key={rec.id}
-                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-page/50 transition-colors"
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-sm text-ink capitalize">
-                      {rec.action.replace(/_/g, ' ')}
-                    </span>
-                    <span className="rounded bg-page border border-line px-1.5 py-0.5 font-mono text-[11px] text-muted">
-                      {rec.subject_type}
-                    </span>
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
-                        rec.outcome === 'success' || rec.outcome === 'completed'
-                          ? 'bg-accent/10 text-structural border border-accent/20'
-                          : 'bg-muted/10 text-muted border border-line'
-                      }`}
-                    >
-                      {rec.outcome}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" />
-                      {rec.created_at ? new Date(rec.created_at).toLocaleString() : 'Recent'}
-                    </span>
-
-                    <div className="flex items-center gap-1 font-mono text-[11px]">
-                      <span>Hash:</span>
-                      <span className="text-ink">
-                        {rec.payload_hash.length > 16
-                          ? `${rec.payload_hash.slice(0, 10)}...${rec.payload_hash.slice(-6)}`
-                          : rec.payload_hash}
+            {data.records.map((rec) => {
+              const verifiedAcc = rec.verified_account
+              const consentHash = rec.consent_hash
+              const paymentTx = rec.payment_tx_hash
+              return (
+                <div
+                  key={rec.id}
+                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-page/50 transition-colors"
+                >
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-sm text-ink capitalize">
+                        {rec.action.replace(/_/g, ' ')}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(rec.payload_hash)}
-                        className="text-muted hover:text-ink transition-colors p-0.5"
-                        title="Copy full SHA-256 payload hash"
-                        aria-label="Copy full SHA-256 payload hash"
+                      <span className="rounded bg-page border border-line px-1.5 py-0.5 font-mono text-[11px] text-muted">
+                        {rec.subject_type}
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
+                          rec.outcome === 'success' || rec.outcome === 'completed'
+                            ? 'bg-accent/10 text-structural border border-accent/20'
+                            : 'bg-muted/10 text-muted border border-line'
+                        }`}
                       >
-                        {copiedHash === rec.payload_hash ? (
-                          <Check className="h-3 w-3 text-structural" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                      </button>
+                        {rec.outcome}
+                      </span>
                     </div>
+
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5" />
+                        {rec.created_at ? new Date(rec.created_at).toLocaleString() : 'Recent'}
+                      </span>
+
+                      <div className="flex items-center gap-1 font-mono text-[11px]">
+                        <span>Record Hash:</span>
+                        <span className="text-ink">
+                          {rec.payload_hash.length > 16
+                            ? `${rec.payload_hash.slice(0, 10)}...${rec.payload_hash.slice(-6)}`
+                            : rec.payload_hash}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(rec.payload_hash)}
+                          className="text-muted hover:text-ink transition-colors p-0.5"
+                          title="Copy full SHA-256 payload hash"
+                          aria-label="Copy full SHA-256 payload hash"
+                        >
+                          {copiedHash === rec.payload_hash ? (
+                            <Check className="h-3 w-3 text-structural" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {(verifiedAcc || consentHash || paymentTx) && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono">
+                        {verifiedAcc && (
+                          <span className="inline-flex items-center gap-1 rounded border border-structural/30 bg-page px-2 py-0.5 text-ink">
+                            <UserCheck className="h-3 w-3 text-structural" />
+                            <span>Account: {verifiedAcc}</span>
+                          </span>
+                        )}
+                        {consentHash && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded border border-line bg-page px-2 py-0.5 text-muted"
+                            title={consentHash}
+                          >
+                            <span>Consent Hash: {consentHash.slice(0, 12)}...</span>
+                          </span>
+                        )}
+                        {paymentTx && (
+                          <a
+                            href={`https://ccdexplorer.io/testnet/transaction/${paymentTx}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded border border-line bg-page px-2 py-0.5 text-ink hover:underline"
+                          >
+                            <span>Payment Tx: {paymentTx.slice(0, 10)}...</span>
+                            <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="shrink-0">
+                    {rec.anchor_tx_hash ? (
+                      <a
+                        href={
+                          rec.explorer_url ??
+                          `https://ccdexplorer.io/testnet/transaction/${rec.anchor_tx_hash}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-medium text-structural hover:bg-accent/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-structural"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Anchored: {rec.anchor_tx_hash.slice(0, 8)}...</span>
+                        <ExternalLink className="h-3 w-3 opacity-70" />
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-page px-3 py-1.5 text-xs text-muted font-mono">
+                        <Clock className="h-3 w-3" />
+                        Pending anchor
+                      </span>
+                    )}
                   </div>
                 </div>
-
-                <div className="shrink-0">
-                  {rec.anchor_tx_hash ? (
-                    <a
-                      href={rec.explorer_url ?? `https://testnet.ccdexplorer.io/transaction/${rec.anchor_tx_hash}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-medium text-structural hover:bg-accent/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-structural"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>Anchored On-Chain</span>
-                      <ExternalLink className="h-3 w-3 opacity-70" />
-                    </a>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-page px-3 py-1.5 text-xs text-muted font-mono">
-                      <Clock className="h-3 w-3" />
-                      Pending anchor
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         ) : (
           <div className="p-12 text-center text-sm text-muted">

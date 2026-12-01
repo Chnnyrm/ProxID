@@ -13,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....core.container import Container
 from ....schemas.verification import (
     ApprovalOut,
+    ConsentRecordOut,
+    ConsentRequestIn,
     VerificationApproveIn,
     VerificationOut,
     VerificationRequestIn,
@@ -82,6 +84,7 @@ async def approve_verification(
         status=payload.status,
         reason=payload.reason,
         proof_reference=payload.proof_reference,
+        account_address=payload.account_address,
     )
     return ApprovalOut(
         status=result.status,
@@ -90,6 +93,41 @@ async def approve_verification(
         proof_reference=result.proof_reference,
         audit_anchor_ref=result.audit_anchor_ref,
     )
+
+
+@router.post("/consent", response_model=ConsentRecordOut)
+async def record_human_consent(
+    payload: ConsentRequestIn,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> ConsentRecordOut:
+    """Record human consent tied to the verified Concordium identity and anchor its hash."""
+    consent_terms: dict[str, object] = {
+        "scope": payload.scope,
+        "amount": payload.amount,
+        "asset": payload.asset,
+        "recipient": payload.recipient,
+        "job_id": str(payload.job_id) if payload.job_id else None,
+        "summary": payload.summary,
+        "actor_id": str(current_user.id),
+    }
+    outcome = await container.verification.record_consent(
+        db,
+        current_user,
+        scope=payload.scope,
+        consent_payload=consent_terms,
+        subject_type="job" if payload.job_id else "consent",
+        subject_id=str(payload.job_id or current_user.id),
+        extra_detail={
+            "amount": payload.amount,
+            "currency": payload.asset,
+            "payee": payload.recipient,
+            "job_id": str(payload.job_id) if payload.job_id else None,
+        },
+    )
+    await db.commit()
+    return ConsentRecordOut(**outcome)
 
 
 @router.get("/me", response_model=VerificationOut | None)

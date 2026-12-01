@@ -828,22 +828,47 @@ async def _tool_pay_for_service(
             "error": "self_payment_prohibited",
         }
 
-    # 1. Check consent
-    has_consent = bool(args.get("consent") or args.get("approved") or args.get("confirm"))
-    if not has_consent:
+    # 1. Check verified Concordium identity and attributable human consent
+    verified_account = (
+        context.user.concordium_account_address
+        or context.user.concordium_address
+        or (f"zkp:{context.user.concordium_zk_proof_ref}" if context.user.concordium_zk_proof_ref else None)
+    )
+    if not context.user.concordium_verified:
         return {
             "ok": False,
+            "requires_verification": True,
             "requires_consent": True,
-            "status": "consent_required",
+            "status": "verification_required",
             "amount": amount_ccd,
             "asset": "CCD",
             "recipient_account": recipient,
             "job_id": str(job_id) if job_id else None,
             "message": (
-                f"proxidAI needs your consent before spending. "
-                f"Do you approve paying {amount_ccd:,.2f} CCD to {recipient[:10]}...?"
+                "Verify your identity on Concordium first, so this consent is permanently "
+                "attributable to your verified account rather than only a session."
             ),
-            "note": "Payment paused awaiting human consent.",
+            "note": "Verification required before human consent can be recorded.",
+        }
+
+    has_consent = bool(args.get("consent") or args.get("approved") or args.get("confirm"))
+    if not has_consent:
+        return {
+            "ok": False,
+            "requires_verification": False,
+            "requires_consent": True,
+            "status": "consent_required",
+            "verified_account": verified_account,
+            "zk_proof_ref": context.user.concordium_zk_proof_ref,
+            "amount": amount_ccd,
+            "asset": "CCD",
+            "recipient_account": recipient,
+            "job_id": str(job_id) if job_id else None,
+            "message": (
+                f"proxidAI needs your consent (tied to verified identity {verified_account}) "
+                f"before spending. Do you approve paying {amount_ccd:,.2f} CCD to {recipient[:10]}...?"
+            ),
+            "note": "Payment paused awaiting identity-bound human consent.",
         }
 
     # 2. Check spending policy (caps and allowlist)
@@ -867,11 +892,54 @@ async def _tool_pay_for_service(
             "note": f"Payment refused by safety policy: {decision.detail}",
         }
 
-    # 3. Obtain payment quote
     description = str(
         args.get("description")
         or (f"ProxID job payment: {target_job.title}" if target_job else "ProxID verified service payment")
     )
+
+    # 3. Record attributable consent tied to verified Concordium identity and anchor on chain
+    consent_terms: dict[str, Any] = {
+        "scope": "agent_pay_for_service",
+        "amount": amount_ccd,
+        "asset": "CCD",
+        "recipient": recipient,
+        "job_id": str(job_id) if job_id else None,
+        "description": description,
+        "verified_account": verified_account,
+    }
+    consent_event = await context.payments._audit.record_consent(
+        context.db,
+        actor_id=context.user.id,
+        verified_account=verified_account,
+        zk_proof_ref=context.user.concordium_zk_proof_ref,
+        verified=True,
+        scope="agent_pay_for_service",
+        consent_payload=consent_terms,
+        subject_type="job" if job_id else "consent",
+        subject_id=str(job_id or context.user.id),
+        extra_detail={
+            "amount": amount_ccd,
+            "currency": "CCD",
+            "payee": recipient,
+            "job_id": str(job_id) if job_id else None,
+        },
+        anchor_immediately=True,
+    )
+    consent_record = {
+        "audit_event_id": str(consent_event.id),
+        "verified_account": verified_account,
+        "zk_proof_ref": context.user.concordium_zk_proof_ref,
+        "consent_hash": (consent_event.detail or {}).get("consent_hash"),
+        "payload_hash": consent_event.payload_hash,
+        "anchor_tx_hash": consent_event.anchor_tx_hash,
+        "explorer_url": (
+            f"https://ccdexplorer.io/testnet/transaction/{consent_event.anchor_tx_hash}"
+            if consent_event.anchor_tx_hash
+            else None
+        ),
+    }
+
+    # 4. Obtain payment quote
     quote = await context.payments.get_quote(
         amount=str(amount_microccd),
         asset="CCD",
@@ -880,7 +948,7 @@ async def _tool_pay_for_service(
         job_id=job_id,
     )
 
-    # 4. Sign via facilitator client /pay
+    # 5. Sign via facilitator client /pay
     facilitator_url = (
         context.payments._settings.X402_FACILITATOR_URL or "https://proxid.onrender.com"
     ).rstrip("/")
@@ -902,7 +970,7 @@ async def _tool_pay_for_service(
     payment_payload = pay_data.get("paymentPayload") or pay_data
     signed_requirements = pay_data.get("requirements") or quote
 
-    # 5. Settle on Concordium testnet
+    # 6. Settle on Concordium testnet
     correlation_id = f"agent-pay-{uuid.uuid4().hex[:12]}"
     settle_outcome = await context.payments.verify_and_settle(
         context.db,
@@ -918,6 +986,7 @@ async def _tool_pay_for_service(
         return {
             "ok": False,
             "status": "settlement_failed",
+            "consent_record": consent_record,
             "error": error_msg,
             "note": error_msg,
         }
@@ -935,6 +1004,7 @@ async def _tool_pay_for_service(
         "payee": settle_outcome.get("payee"),
         "receipt_id": settle_outcome.get("receiptId"),
         "job_id": str(job_id) if job_id else None,
+        "consent_record": consent_record,
         "note": f"Payment of {amount_ccd:,.2f} CCD settled on Concordium testnet. Tx: {tx_hash}",
     }
 

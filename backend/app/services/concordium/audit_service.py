@@ -68,6 +68,8 @@ AUDIT_ACTIONS = (
     "settle_x402_payment",
     "request_verification",
     "approve_verification",
+    "human_consent",
+    "verify_and_pay",
     "register_agent",
     "apply_job",
 )
@@ -77,8 +79,11 @@ AUDIT_ACTIONS = (
 PII_SAFE_FIELDS = frozenset(
     {
         "amount",
+        "anchor_tx_hash",
         "application_id",
         "author_kind",
+        "consent_hash",
+        "consent_scope",
         "currency",
         "degraded",
         "demo",
@@ -86,7 +91,12 @@ PII_SAFE_FIELDS = frozenset(
         "job_id",
         "length",
         "level",
+        "payee",
+        "payer",
+        "payment_tx_hash",
         "provider_id",
+        "purpose",
+        "receipt_id",
         "received",
         "sender",
         "settled",
@@ -95,7 +105,10 @@ PII_SAFE_FIELDS = frozenset(
         "to_status",
         "tool",
         "tools",
+        "tx_hash",
         "verified",
+        "verified_account",
+        "zk_proof_ref",
         "configured",
     }
 )
@@ -123,6 +136,11 @@ def new_nonce() -> str:
 def canonicalise(payload: dict) -> str:
     """A stable JSON rendering: sorted keys, no whitespace, UTF-8 safe."""
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+
+
+def canonical_consent_hash(payload: dict) -> str:
+    """Unsalted SHA-256 over the canonical consent terms so both parties can verify what was agreed."""
+    return hashlib.sha256(canonicalise(payload).encode("utf-8")).hexdigest()
 
 
 def payload_hash(nonce: str, payload: dict) -> str:
@@ -236,6 +254,77 @@ class AuditService:
             record_nonce=nonce,
             payload_hash=payload_hash(nonce, payload),
         )
+
+    async def list_recent(
+        self, db: AsyncSession, *, limit: int = 100, offset: int = 0
+    ) -> list[AuditEvent]:
+        """List recent audit events for display and compliance inspection."""
+        return await audit_crud.list_recent(db, limit=limit, offset=offset)
+
+    async def record_consent(
+        self,
+        db: AsyncSession,
+        *,
+        actor_id: uuid.UUID,
+        verified_account: str | None,
+        zk_proof_ref: str | None,
+        verified: bool,
+        scope: str,
+        consent_payload: dict[str, object],
+        subject_type: str = "consent",
+        subject_id: str | None = None,
+        extra_detail: dict[str, object] | None = None,
+        anchor_immediately: bool = True,
+    ) -> AuditEvent:
+        """Record human consent tied to a verified Concordium identity and anchor its hash.
+
+        Stores:
+        - which verified account / ZK proof consented,
+        - the canonical SHA-256 hash of what was consented to (``consent_hash``),
+        - the salted Article 12 hash (``payload_hash``),
+        - and, when the facilitator is configured, the Concordium ``RegisterData``
+          transaction hash (``anchor_tx_hash``) that anchored it on chain.
+        """
+        consent_digest = canonical_consent_hash(consent_payload)
+        attributed_account = (
+            verified_account
+            or (f"zkp:{zk_proof_ref}" if zk_proof_ref else None)
+            or "unverified"
+        )
+        detail: dict[str, object] = {
+            "consent_scope": scope,
+            "consent_hash": consent_digest,
+            "verified_account": attributed_account,
+            "zk_proof_ref": zk_proof_ref or "",
+            "verified": verified,
+        }
+        if extra_detail:
+            detail.update(extra_detail)
+
+        event = await self.record(
+            db,
+            action="human_consent",
+            subject_type=subject_type,
+            subject_id=subject_id or str(actor_id),
+            outcome="success" if verified else "denied",
+            actor_id=actor_id,
+            detail=detail,
+        )
+
+        if anchor_immediately and verified:
+            try:
+                tx_hash = await self.anchor_hash(event.payload_hash)
+                if tx_hash:
+                    await audit_crud.update_anchor(db, event, anchor_tx_hash=tx_hash)
+            except NotConfiguredError:
+                pass
+            except Exception as err:
+                logger.warning(
+                    f"could not immediately anchor human consent {event.id}: {err}",
+                    extra={"operation": "anchor_human_consent", "event_id": str(event.id)},
+                )
+
+        return event
 
     async def anchor_pending(self, db: AsyncSession, *, limit: int = 100) -> AnchorResult:
         """Anchor the hashes of recent unanchored records with RegisterData on Concordium.

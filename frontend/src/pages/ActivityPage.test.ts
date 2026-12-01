@@ -19,8 +19,8 @@ describe('Activity and Audit Trail Architecture', () => {
 
   it('formats explorer link to Concordium testnet accurately', () => {
     const txHash = 'd01bedd0f3a57962c0ba9e0239611f7e025ec13aa67b2d2f78b8686d11e5f884'
-    const explorerUrl = `https://testnet.ccdexplorer.io/transaction/${txHash}`
-    expect(explorerUrl).toContain('testnet.ccdexplorer.io/transaction/')
+    const explorerUrl = `https://ccdexplorer.io/testnet/transaction/${txHash}`
+    expect(explorerUrl).toContain('ccdexplorer.io/testnet/transaction/')
     expect(explorerUrl).toContain(txHash)
   })
 })

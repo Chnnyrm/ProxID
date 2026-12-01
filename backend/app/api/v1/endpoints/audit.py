@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....core.container import Container
-from ....crud import audit_event as audit_crud
 from ...deps import CurrentUser, get_container, get_current_user, get_db
 
 router = APIRouter()
@@ -30,25 +29,33 @@ async def get_audit_trail(
     container: Container = Depends(get_container),
 ) -> dict[str, Any]:
     """Retrieve the auditable action trail with Concordium RegisterData anchor links."""
-    events = await audit_crud.list_recent(db, limit=limit, offset=offset)
+    events = await container.concordium.audit.list_recent(db, limit=limit, offset=offset)
 
     records = []
     for ev in events:
+        ev_detail = ev.detail if isinstance(ev.detail, dict) else {}
         records.append({
             "id": str(ev.id),
             "action": ev.action,
             "subject_type": ev.subject_type,
+            "subject_id": ev.subject_id,
             "outcome": ev.outcome,
             "created_at": ev.created_at.isoformat() if ev.created_at else None,
             "payload_hash": ev.payload_hash,
             "anchor_tx_hash": ev.anchor_tx_hash,
             "anchored_at": ev.anchored_at.isoformat() if ev.anchored_at else None,
             "explorer_url": (
-                f"https://testnet.ccdexplorer.io/transaction/{ev.anchor_tx_hash}"
+                f"https://ccdexplorer.io/testnet/transaction/{ev.anchor_tx_hash}"
                 if ev.anchor_tx_hash
                 else None
             ),
             "tamper_evident": bool(ev.anchor_tx_hash),
+            "verified_account": ev_detail.get("verified_account"),
+            "zk_proof_ref": ev_detail.get("zk_proof_ref"),
+            "consent_hash": ev_detail.get("consent_hash"),
+            "payment_tx_hash": ev_detail.get("payment_tx_hash") or ev_detail.get("tx_hash"),
+            "receipt_id": ev_detail.get("receipt_id"),
+            "detail": ev_detail,
         })
 
     return {
@@ -72,7 +79,7 @@ async def anchor_pending_audit(
         "anchored": result.anchored,
         "batch_reference": result.batch_reference,
         "explorer_url": (
-            f"https://testnet.ccdexplorer.io/transaction/{result.batch_reference}"
+            f"https://ccdexplorer.io/testnet/transaction/{result.batch_reference}"
             if result.batch_reference
             else None
         ),

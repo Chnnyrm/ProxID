@@ -15,8 +15,7 @@
 
 import { CheckCircle2, XCircle, ShieldCheck, ShieldAlert, RefreshCw, AlertTriangle, ExternalLink } from 'lucide-react'
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { api } from '@/lib/api'
+import { useVerifyAgentCard } from '@/hooks/useAgent'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 
@@ -60,15 +59,10 @@ export function AgentCardVerification({
   const [tamper, setTamper] = useState(false)
 
   // Re-verify on load, no caching across sessions
-  const { data, isLoading, isError, refetch, isFetching } = useQuery<VerificationResponse>({
-    queryKey: ['agent-card-verification', agentKey, tamper],
-    queryFn: async () => {
-      return api.get<VerificationResponse>(`/agent/verify-card?agent_key=${agentKey}&tamper=${tamper}`)
-    },
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnMount: 'always',
-  })
+  const { data, isLoading, isError, refetch, isFetching } = useVerifyAgentCard<VerificationResponse>(
+    agentKey,
+    tamper
+  )
 
   const agentDisplayName = agentKey === 'apex' ? 'Apex Facility Services Agent' : 'proxidAI'
   const agentRole = agentKey === 'apex' ? 'Provider Business Agent (B2B)' : 'Consumer Representative Agent'

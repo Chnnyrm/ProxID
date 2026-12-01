@@ -1,10 +1,11 @@
 /**
- * Proof of personhood: request a QR, then check whether consent came back.
+ * Proof of personhood and attributable human consent hooks.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { verificationService } from '@/services/verificationService'
+import type { ConsentRequest } from '@/types/api'
 
 export const verificationKeys = {
   mine: ['verification', 'mine'] as const,
@@ -42,12 +43,25 @@ export function useApproveVerification() {
             status?: 'approved' | 'refused' | 'cancelled'
             reason?: string
             proof_reference?: string
+            account_address?: string
           },
     ) => verificationService.approve(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: verificationKeys.mine })
       void queryClient.invalidateQueries({ queryKey: ['users', 'me'] })
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
       void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+    },
+  })
+}
+
+/** Record attributable human consent tied to the verified Concordium identity. */
+export function useRecordConsent() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: ConsentRequest) => verificationService.recordConsent(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['audit', 'trail'] })
     },
   })
 }

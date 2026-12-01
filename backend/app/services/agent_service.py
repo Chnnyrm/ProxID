@@ -543,10 +543,19 @@ async def run_agent(
 
         if tool_res.get("ok") and tool_res.get("status") == "settled":
             tx_hash = tool_res["tx_hash"]
+            consent_rec = tool_res.get("consent_record") or {}
+            consent_line = ""
+            if consent_rec.get("verified_account"):
+                consent_line = (
+                    f"\nVerified Identity: {consent_rec.get('verified_account')}\n"
+                    f"Consent Hash: {str(consent_rec.get('consent_hash') or '')[:16]}...\n"
+                    f"Consent Anchor Tx: {consent_rec.get('anchor_tx_hash') or 'pending'}"
+                )
             reply = (
                 f"I have settled the payment of {pay_amount:,.2f} CCD on Concordium testnet.\n\n"
-                f"Transaction hash: {tx_hash}\n"
-                f"The payment is verified and recorded on-chain."
+                f"Transaction hash: {tx_hash}"
+                f"{consent_line}\n"
+                f"The payment and identity-bound consent are verified and recorded on-chain."
             )
             actions = [
                 {
@@ -554,7 +563,13 @@ async def run_agent(
                     "label": "View on CCDScan",
                     "kind": "external",
                     "target": f"https://testnet.ccdscan.io/?r={tx_hash}",
-                }
+                },
+                {
+                    "id": "audit-trail",
+                    "label": "View Audit Trail",
+                    "kind": "navigate",
+                    "target": "/activity",
+                },
             ]
             if tool_res.get("job_id"):
                 actions.append({
@@ -563,15 +578,43 @@ async def run_agent(
                     "kind": "navigate",
                     "target": f"/jobs/{tool_res['job_id']}/room",
                 })
+        elif tool_res.get("requires_verification"):
+            recip = tool_res.get("recipient_account", "")
+            recip_short = recip[:10] + "..." if len(recip) > 10 else recip
+            approve_cmd = f"approve payment of {pay_amount} ccd"
+            if target_job_str:
+                approve_cmd += f" for job {target_job_str}"
+            reply = (
+                f"Verify your identity on Concordium first, so this consent is permanently "
+                f"attributable to your verified account.\n\n"
+                f"Pending action: Pay {pay_amount:,.2f} CCD to {recip_short}\n"
+                f"Your session alone is not sufficient for consequential spending."
+            )
+            actions = [
+                {
+                    "id": "verify-concordium-first",
+                    "label": "Verify Identity on Concordium",
+                    "kind": "verify_identity",
+                    "target": "/profile",
+                    "payload": {
+                        "amount": pay_amount,
+                        "recipient": recip,
+                        "job_id": target_job_str,
+                        "command": approve_cmd,
+                    },
+                }
+            ]
         elif tool_res.get("requires_consent"):
             recip = tool_res.get("recipient_account", "")
             recip_short = recip[:10] + "..." if len(recip) > 10 else recip
+            verified_acc = tool_res.get("verified_account") or "Verified Concordium Identity"
             reply = (
-                f"proxidAI requires your consent before spending from the managed account.\n\n"
+                f"proxidAI requires your identity-bound consent before spending.\n\n"
+                f"Verified Account: {verified_acc}\n"
                 f"Amount: {pay_amount:,.2f} CCD\n"
                 f"Recipient: {recip_short}\n"
                 f"Network: Concordium testnet (gas sponsored)\n\n"
-                f"Do you approve this payment?"
+                f"Do you approve recording your consent on-chain and settling this payment?"
             )
             approve_cmd = f"approve payment of {pay_amount} ccd"
             if target_job_str:
@@ -582,6 +625,13 @@ async def run_agent(
                     "label": f"Approve {pay_amount} CCD",
                     "kind": "command",
                     "target": approve_cmd,
+                    "payload": {
+                        "command": approve_cmd,
+                        "verified_account": verified_acc,
+                        "amount": pay_amount,
+                        "recipient": recip,
+                        "job_id": target_job_str,
+                    },
                 }
             ]
         else:
