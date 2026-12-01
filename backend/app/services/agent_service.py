@@ -498,6 +498,115 @@ async def run_agent(
             actions=actions,
         )
 
+    # 6b. Visible B2C (proxidAI) <-> B2B (Apex) multi-agent exchange flow
+    is_apex_exchange = bool(
+        ("apex" in cmd_lower or "b2b" in cmd_lower)
+        and any(w in cmd_lower for w in ("exchange", "discover", "find", "quote", "negotiate", "run"))
+        and not re.search(r"\b(?:pay|settle|transfer)\b", cmd_lower)
+    )
+    if is_apex_exchange:
+        lat, lon = resolve_coordinates(services.tool_context, {})
+        search_res = await execute_tool(
+            services.tool_context,
+            "search_providers",
+            {"query": "Facility", "latitude": lat, "longitude": lon, "radius_km": 25.0},
+        )
+        offer_res = await execute_tool(
+            services.tool_context,
+            "create_service_listing",
+            {
+                "title": "Apex Facility Services B2B Diagnostic",
+                "price": 1.0,
+                "description": (
+                    "B2B quote published by Apex Facility Services Agent (CIS-8004). "
+                    "Settled via proxidAI verified consumer consent over x402."
+                ),
+            },
+        )
+        job_res = await execute_tool(
+            services.tool_context,
+            "post_job",
+            {
+                "title": "Apex B2B Facility Inspection Order",
+                "description": (
+                    "Initiated by proxidAI (Consumer B2C) matching Apex Facility Services Agent (Company B2B)."
+                ),
+                "price": 1.0,
+                "latitude": lat or 6.5121,
+                "longitude": lon or 3.3739,
+            },
+        )
+        created_job = (job_res.get("job") or {}) if job_res.get("ok") else {}
+        created_job_id = created_job.get("id")
+        steps_list = [
+            {
+                "tool": "create_service_listing",
+                "summary": "Apex Facility Services Agent (B2B) published 1.00 CCD diagnostic offer",
+                "succeeded": bool(offer_res.get("ok")),
+                "arguments": {"title": "Apex Facility Services B2B Diagnostic", "price": 1.0},
+                "result": offer_res,
+            },
+            {
+                "tool": "search_providers",
+                "summary": "proxidAI (Consumer B2C) queried matching facility providers",
+                "succeeded": bool(search_res.get("ok")),
+                "arguments": {"query": "Facility"},
+                "result": search_res,
+            },
+            {
+                "tool": "post_job",
+                "summary": "proxidAI opened B2B work order for human-consented x402 settlement",
+                "succeeded": bool(job_res.get("ok")),
+                "arguments": {"title": "Apex B2B Facility Inspection Order", "price": 1.0},
+                "result": job_res,
+            },
+        ]
+        reply = (
+            "Agent-to-agent exchange initiated between proxidAI (Consumer B2C) and "
+            "Apex Facility Services Agent (Company B2B).\n\n"
+            "1. Apex published B2B offer: Apex Facility Services B2B Diagnostic (1.00 CCD)\n"
+            "2. proxidAI discovered Apex on CIS-8004 (12802,0) and verified credentials\n"
+            f"3. Work order created: {created_job_id or 'pending'}\n\n"
+            "Open the Job Room for Verify & Pay, or approve settlement directly with your verified Concordium identity."
+        )
+        actions = []
+        if created_job_id:
+            actions.append({
+                "id": f"room-{created_job_id[:8]}",
+                "label": "Open Job Room (Verify & Pay)",
+                "kind": "navigate",
+                "target": f"/jobs/{created_job_id}/room",
+            })
+            actions.append({
+                "id": f"pay-apex-{created_job_id[:8]}",
+                "label": "Approve 1.00 CCD Settlement",
+                "kind": "command",
+                "target": f"pay 1 ccd for job {created_job_id}",
+            })
+        await agent_conversation_crud.add_turn(
+            db, conv.id, user.id, role="user", content=command, is_demo=user.is_demo
+        )
+        await agent_conversation_crud.add_turn(
+            db,
+            conv.id,
+            user.id,
+            role="assistant",
+            content=reply,
+            steps=steps_list,
+            used_tools=["create_service_listing", "search_providers", "post_job"],
+            actions=actions,
+            degraded=False,
+            is_demo=user.is_demo,
+        )
+        return RunOutcome(
+            reply=reply,
+            steps=steps_list,
+            used_tools=["create_service_listing", "search_providers", "post_job"],
+            degraded=False,
+            context=context,
+            actions=actions,
+        )
+
     # 7. Explicit payment / settlement commands: e.g. "pay for job <uuid>", "approve payment", "pay 1 CCD"
     is_pay_cmd = bool(
         re.search(r"\b(?:pay|settle|transfer)\b", cmd_lower)

@@ -58,6 +58,8 @@ import {
   useAgentConversation,
   useAgentIdentity,
   useAgentTools,
+  useRegisterApex,
+  useRegistryAgents,
   useRunAgent,
 } from '@/hooks/useAgent'
 import { subscribeToPushNotifications } from '@/lib/push'
@@ -79,6 +81,7 @@ const PROXIDAI_AVATAR =
   'https://res.cloudinary.com/dxssh54wy/image/upload/v1795532082/proxid/avatars/755974f17e734798bd2599f6fcd49294.png'
 
 const SUGGESTED_PROMPTS = [
+  'run proxidAI and Apex agent exchange',
   'find me a plumber in Yaba under 20000',
   'my back hurts',
   'check my open jobs and what needs action',
@@ -99,6 +102,8 @@ export function AgentPage() {
   const tools = useAgentTools()
   const card = useAgentCard(isSignedIn)
   const identity = useAgentIdentity(isSignedIn)
+  const registryAgents = useRegistryAgents()
+  const registerApex = useRegisterApex()
   const conversation = useAgentConversation(isSignedIn)
   const runAgent = useRunAgent()
   const setCoordinates = useLocationStore((state) => state.setCoordinates)
@@ -543,14 +548,53 @@ export function AgentPage() {
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-structural bg-surface hover:bg-sunken text-xs font-semibold text-ink shadow-xs transition-colors"
         >
           <ShieldCheck size={14} className="text-accent" />
-          <span className="hidden sm:inline">CIS-8004 Registry (2 Agents)</span>
+          <span className="hidden sm:inline">CIS-8004 Agents (proxidAI + Apex)</span>
           <span className="sm:hidden">Agents (2)</span>
         </button>
       </header>
 
+      {/* Two-Agent Registry Overview Bar (Consumer B2C + Company B2B) */}
+      {registryAgents.data && registryAgents.data.length > 0 && (
+        <div className="px-3 sm:px-4 py-2 border-b border-line bg-page/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            {registryAgents.data.map((ag) => (
+              <button
+                key={ag.key}
+                type="button"
+                onClick={() => {
+                  setInspectedAgent(ag.key === 'apex' ? 'apex' : 'proxidai')
+                  setShowRegistryModal(true)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 hover:border-structural transition-colors text-left"
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${ag.registered ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                />
+                <span className="font-semibold text-ink">{ag.name}</span>
+                <span className="font-mono text-[10px] text-muted">
+                  {ag.registered && ag.token_id
+                    ? `Token #${ag.token_id}${ag.duplicate_token_ids?.length ? ` (dup: #${ag.duplicate_token_ids.join(', #')})` : ''}`
+                    : 'Unregistered'}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => executeCommand('run proxidAI and Apex agent exchange')}
+            disabled={runAgent.isPending}
+            className="inline-flex items-center gap-1 rounded-lg border border-structural bg-surface px-2.5 py-1 text-[11px] font-mono font-semibold text-ink hover:bg-ink hover:text-page transition-colors"
+          >
+            <Sparkles size={12} />
+            <span>Run proxidAI &lt;-&gt; Apex Exchange</span>
+          </button>
+        </div>
+      )}
+
       {/* CIS-8004 Multi-Agent Registry Panel */}
       {showRegistryModal && (
-        <div className="p-4 border-b border-line bg-page space-y-4 animate-fade-rise">
+        <div className="p-4 border-b border-line bg-page space-y-4 animate-fade-rise max-h-[75vh] overflow-y-auto">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-ink uppercase tracking-wider flex items-center gap-2">
@@ -558,7 +602,7 @@ export function AgentPage() {
                 <span>Concordium Testnet CIS-8004 Registry (Contract 12802,0)</span>
               </h2>
               <p className="text-xs text-muted mt-0.5">
-                Two autonomous registered agents: Consumer Representative (B2C) and Provider Business Agent (B2B).
+                Two distinct agents resolved live from Concordium Testnet: proxidAI (Consumer B2C) and Apex Facility Services Agent (Company B2B).
               </p>
             </div>
             <button
@@ -570,30 +614,124 @@ export function AgentPage() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setInspectedAgent('proxidai')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-                inspectedAgent === 'proxidai'
-                  ? 'border-structural bg-accent text-accent-ink shadow-xs'
-                  : 'border-line bg-surface text-ink hover:bg-sunken'
-              }`}
-            >
-              proxidAI (Consumer)
-            </button>
-            <button
-              type="button"
-              onClick={() => setInspectedAgent('apex')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-                inspectedAgent === 'apex'
-                  ? 'border-structural bg-accent text-accent-ink shadow-xs'
-                  : 'border-line bg-surface text-ink hover:bg-sunken'
-              }`}
-            >
-              Apex Facility Agent (Provider B2B)
-            </button>
-          </div>
+          {/* Side-by-Side Live Cards for Both Agents */}
+          {registryAgents.data && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {registryAgents.data.map((ag) => {
+                const isSelected = inspectedAgent === ag.key
+                return (
+                  <div
+                    key={ag.key}
+                    className={`rounded-xl border p-3 space-y-2 transition-all ${
+                      isSelected
+                        ? 'border-structural bg-surface shadow-xs'
+                        : 'border-line bg-surface/70'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-ink">{ag.name}</div>
+                        <div className="text-[11px] text-muted">{ag.role}</div>
+                      </div>
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                          ag.registered
+                            ? 'bg-accent/15 text-ink border border-accent/30'
+                            : 'bg-amber-500/10 text-amber-700 border border-amber-500/30'
+                        }`}
+                      >
+                        {ag.status}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1 font-mono text-[10px] text-muted">
+                      <div>
+                        Token ID:{' '}
+                        <span className="text-ink font-semibold">
+                          {ag.token_id ? `#${ag.token_id}` : 'Not yet minted'}
+                        </span>
+                        {ag.token_address ? ` (${ag.token_address})` : ''}
+                      </div>
+                      {ag.card_hash && (
+                        <div className="truncate" title={ag.card_hash}>
+                          On-chain Hash: <span className="text-ink">{ag.card_hash.slice(0, 16)}...</span>
+                        </div>
+                      )}
+                      <div className="truncate" title={ag.card_url}>
+                        Card:{' '}
+                        <a
+                          href={ag.card_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline text-primary"
+                        >
+                          {ag.card_url}
+                        </a>
+                      </div>
+                    </div>
+
+                    {ag.duplicate_note && (
+                      <p className="rounded-lg border border-line bg-page px-2 py-1 text-[10px] text-muted leading-snug">
+                        {ag.duplicate_note}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setInspectedAgent(ag.key === 'apex' ? 'apex' : 'proxidai')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                          isSelected
+                            ? 'border-structural bg-accent text-accent-ink'
+                            : 'border-line bg-page text-ink hover:bg-sunken'
+                        }`}
+                      >
+                        {isSelected ? 'Inspecting 5-Point Checks' : 'Inspect 5-Point Checks'}
+                      </button>
+
+                      {ag.key === 'apex' && !ag.registered && isSignedIn && (
+                        <button
+                          type="button"
+                          onClick={() => void registerApex.mutateAsync()}
+                          disabled={registerApex.isPending}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-structural bg-ink text-page hover:opacity-90 disabled:opacity-50"
+                        >
+                          {registerApex.isPending ? 'Minting on Testnet...' : 'Mint Apex On-Chain'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {registerApex.data && (
+            <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs text-ink space-y-1">
+              <div className="font-semibold">
+                Apex registered on CIS-8004! Token #{registerApex.data.tokenId || 'assigned'} ({registerApex.data.tokenAddress || 'testnet'})
+              </div>
+              <div className="font-mono text-[11px]">
+                Tx:{' '}
+                <a
+                  href={registerApex.data.explorerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline text-primary"
+                >
+                  {registerApex.data.txHash}
+                </a>
+              </div>
+            </div>
+          )}
+
+          {registerApex.isError && (
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300">
+              {registerApex.error instanceof Error
+                ? registerApex.error.message
+                : 'Failed to mint Apex on CIS-8004.'}
+            </div>
+          )}
 
           <AgentCardVerification
             agentKey={inspectedAgent}

@@ -252,8 +252,39 @@ async def agent_identity(
 async def list_registry_agents(
     container: Container = Depends(get_container),
 ) -> list[dict[str, object]]:
-    """List the registered agents on Concordium testnet CIS-8004 registry contract 12802,0."""
-    return container.concordium.registry.list_registered_agents()
+    """List ProxID's two distinct agents backed by live CIS-8004 testnet lookups (12802,0)."""
+    return await container.concordium.registry.list_registered_agents()
+
+
+@router.post("/register-apex")
+async def register_apex_agent(
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> dict[str, object]:
+    """Register Apex Facility Services Agent on Concordium testnet CIS-8004 via facilitator."""
+    from ....services.concordium.registry_service import AGENT_PROFILES
+
+    card_url = str(AGENT_PROFILES["apex"]["card_url"])
+    reg_result = await container.concordium.registry.register_agent_via_facilitator(
+        agent_uri=card_url
+    )
+    audit_event = await container.concordium.audit.record(
+        db,
+        action="register_agent",
+        subject_type="agent",
+        subject_id=str(reg_result.get("tokenId") or "apex"),
+        outcome="success",
+        actor_id=current_user.id,
+        detail={
+            "configured": True,
+            "tx_hash": str(reg_result.get("txHash") or ""),
+            "verified_account": str(reg_result.get("owner") or ""),
+        },
+    )
+    await container.concordium.audit.anchor_event(db, audit_event)
+    await db.commit()
+    return reg_result
 
 
 @router.get("/verify-card")
@@ -290,7 +321,7 @@ async def verify_card(
         card_copy["tampered"] = True
 
     verification = await container.concordium.registry.verify_registered_agent(
-        agent_id=state.agent_id,
+        agent_id=agent_key,
         live_card=card_copy,
         live_card_url=state.card_url,
     )

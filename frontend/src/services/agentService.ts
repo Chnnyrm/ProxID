@@ -4,7 +4,14 @@
 
 import { api } from '@/lib/api'
 import type { AgentRunResponse, AgentActivityResponse } from '@/lib/contracts'
-import type { AgentCard, AgentConversation, AgentIdentity, AgentTools } from '@/types/api'
+import type {
+  AgentCard,
+  AgentConversation,
+  AgentIdentity,
+  AgentTools,
+  RegisterApexResult,
+  RegistryAgentInfo,
+} from '@/types/api'
 
 export const agentService = {
   /** Ask the agent to do something. The reply carries what it actually did. */
@@ -31,6 +38,12 @@ export const agentService = {
 
   /** Register the agent. Not configured in this build; answers with a sentence. */
   register: () => api.post<{ agent_id: string; agent_card_url: string }>('/agent/register'),
+
+  /** List ProxID's two registered agents backed by live CIS-8004 chain lookups. */
+  registry: () => api.get<RegistryAgentInfo[]>('/agent/registry'),
+
+  /** Mint Apex Facility Services Agent on Concordium CIS-8004 via facilitator /register-agent. */
+  registerApex: () => api.post<RegisterApexResult>('/agent/register-apex'),
 
   /** Run live 5-point verification of an agent card against CIS-8004 contract 12802,0. */
   verifyCard: <T = unknown>(agentKey: string, tamper = false) =>
