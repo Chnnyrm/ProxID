@@ -16,6 +16,7 @@ distance reported to the client is always the true distance, never the boosted o
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,15 +38,23 @@ async def get_by_id(db: AsyncSession, service_id: uuid.UUID) -> ServiceListing |
 
 
 async def list_by_provider(
-    db: AsyncSession, provider_id: uuid.UUID, *, limit: int = 20, offset: int = 0
+    db: AsyncSession,
+    provider_id: uuid.UUID,
+    *,
+    include_inactive: bool = False,
+    limit: int = 20,
+    offset: int = 0,
 ) -> list[ServiceListing]:
-    """One provider's active listings, newest first."""
+    """One provider's non-deleted listings, newest first."""
+    conditions = [
+        ServiceListing.provider_id == provider_id,
+        ServiceListing.deleted_at.is_(None),
+    ]
+    if not include_inactive:
+        conditions.append(ServiceListing.is_active.is_(True))
     result = await db.execute(
         select(ServiceListing)
-        .where(
-            ServiceListing.provider_id == provider_id,
-            ServiceListing.is_active.is_(True),
-        )
+        .where(*conditions)
         .order_by(ServiceListing.created_at.desc(), ServiceListing.id.asc())
         .limit(limit)
         .offset(offset)
@@ -84,6 +93,7 @@ async def list_nearby(
 
     conditions = [
         ServiceListing.is_active.isnot(False),
+        ServiceListing.deleted_at.is_(None),
         ServiceListing.location.isnot(None),
     ]
     if radius_km and radius_km > 0:
@@ -160,7 +170,11 @@ async def list_by_text(
 
     query = (
         select(ServiceListing)
-        .where(or_(*conditions), ServiceListing.is_active.isnot(False))
+        .where(
+            or_(*conditions),
+            ServiceListing.is_active.isnot(False),
+            ServiceListing.deleted_at.is_(None),
+        )
         .order_by(relevance.desc(), ServiceListing.created_at.desc(), ServiceListing.id.asc())
         .limit(limit)
         .offset(offset)
@@ -224,5 +238,21 @@ async def update(db: AsyncSession, listing: ServiceListing, **fields: object) ->
 async def set_active(db: AsyncSession, listing: ServiceListing, is_active: bool) -> ServiceListing:
     """Pause or resume a listing."""
     listing.is_active = is_active
+    await db.flush()
+    return listing
+
+
+async def soft_delete(db: AsyncSession, listing: ServiceListing) -> ServiceListing:
+    """Soft-delete a listing so past receipts continue to resolve cleanly."""
+    listing.deleted_at = datetime.now(timezone.utc)
+    listing.is_active = False
+    await db.flush()
+    return listing
+
+
+async def restore(db: AsyncSession, listing: ServiceListing) -> ServiceListing:
+    """Restore a soft-deleted listing for Undo support."""
+    listing.deleted_at = None
+    listing.is_active = True
     await db.flush()
     return listing

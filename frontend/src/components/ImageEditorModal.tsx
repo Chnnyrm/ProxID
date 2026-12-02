@@ -174,6 +174,7 @@ export function ImageEditorModal({
       isDraggingRef.current = false
       const t1 = e.touches[0]
       const t2 = e.touches[1]
+      if (!t1 || !t2) return
       const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
       const angle = (Math.atan2(t2.clientY - t1.clientY, t2.clientX - t1.clientX) * 180) / Math.PI
       touchGestureRef.current = {
@@ -184,6 +185,7 @@ export function ImageEditorModal({
       }
     } else if (e.touches.length === 1) {
       const touch = e.touches[0]
+      if (!touch) return
       handlePointerDown(touch.clientX, touch.clientY)
     }
   }
@@ -192,6 +194,7 @@ export function ImageEditorModal({
     if (e.touches.length === 2 && touchGestureRef.current) {
       const t1 = e.touches[0]
       const t2 = e.touches[1]
+      if (!t1 || !t2) return
       const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
       const angle = (Math.atan2(t2.clientY - t1.clientY, t2.clientX - t1.clientX) * 180) / Math.PI
 
@@ -209,6 +212,7 @@ export function ImageEditorModal({
       setStraighten(Number(nextStraighten.toFixed(1)))
     } else if (e.touches.length === 1) {
       const touch = e.touches[0]
+      if (!touch) return
       handlePointerMove(touch.clientX, touch.clientY)
     }
   }

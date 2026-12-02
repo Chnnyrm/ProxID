@@ -8,6 +8,7 @@ import type {
   JobCreateBody,
   JobResponse,
   JobsResponse,
+  JobUpdateBody,
   MessageCreateBody,
   MessagesResponse,
   RoomResponse,
@@ -78,9 +79,32 @@ export const jobService = {
       ...(providerId ? { provider_id: providerId } : {}),
     }),
 
+  /** Update an editable job owned by the client. */
+  update: (id: string, body: JobUpdateBody) => api.patch<JobResponse>(`/jobs/${id}`, body),
+
+  /** Close an open or active job posting. */
+  close: (id: string) => api.post<JobResponse>(`/jobs/${id}/close`),
+
+  /** Delete an unsettled job owned by the client. */
+  remove: (id: string) => api.delete<{ deleted_id: string; title: string }>(`/jobs/${id}`),
+
+  /** Applications submitted by the caller. */
+  myApplications: () => api.get<Application[]>('/jobs/applications/mine'),
+
+  /** Withdraw caller's pending application from a job. */
+  withdrawApplication: (jobId: string) => api.post<Application>(`/jobs/${jobId}/withdraw`),
+
   /** Post into the room. */
   sendMessage: (jobId: string, body: MessageCreateBody) =>
     api.post<JobMessage>(`/messages/job/${jobId}`, body),
+
+  /** Edit own message within window. */
+  updateMessage: (messageId: string, body: string) =>
+    api.patch<JobMessage>(`/messages/${messageId}`, { body }),
+
+  /** Delete own message. */
+  deleteMessage: (messageId: string) =>
+    api.delete<{ deleted_id: string; job_id: string }>(`/messages/${messageId}`),
 
   /** The room's thread. */
   messages: (jobId: string) => api.get<MessagesResponse>(`/messages/job/${jobId}`),

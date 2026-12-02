@@ -20,7 +20,7 @@ export function useAuditTrail(limit = 50, offset = 0) {
 export function useAnchorPendingAudit() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (limit = 50) => auditService.anchorPending(limit),
+    mutationFn: (limit?: number) => auditService.anchorPending(limit ?? 50),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['audit', 'trail'] })
     },

@@ -348,3 +348,32 @@ async def summarize_completed_prices(
     return CompletedJobPrices(
         count=int(count or 0), minimum=minimum, maximum=maximum, average=average
     )
+
+
+async def list_open_by_client(
+    db: AsyncSession, client_id: uuid.UUID, *, limit: int = 100
+) -> list[Job]:
+    """Open jobs owned by this client, newest first."""
+    result = await db.execute(
+        select(Job)
+        .where(Job.client_id == client_id, Job.status == "open")
+        .order_by(Job.created_at.desc(), Job.id.asc())
+        .limit(limit)
+    )
+    return list(result.scalars().all())
+
+
+async def update_fields(db: AsyncSession, job: Job, **fields: object) -> Job:
+    """Apply updated fields onto a job row and flush."""
+    for name, value in fields.items():
+        if hasattr(job, name):
+            setattr(job, name, value)
+    job.updated_at = datetime.now(timezone.utc)
+    await db.flush()
+    return job
+
+
+async def delete_job(db: AsyncSession, job: Job) -> None:
+    """Remove a job row permanently."""
+    await db.delete(job)
+    await db.flush()

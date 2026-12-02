@@ -70,3 +70,11 @@ class AgentConversationOut(OutputModel):
     title: str
     turns: list[AgentTurnOut] = Field(default_factory=list)
     created_at: datetime
+
+
+class AgentCardUpdate(TrimmedText):
+    """Update editable metadata on the caller's agent card."""
+
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    description: str | None = Field(default=None, min_length=4, max_length=1000)
+    card_url: str | None = Field(default=None, max_length=2048)

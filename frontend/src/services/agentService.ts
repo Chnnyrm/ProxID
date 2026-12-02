@@ -33,6 +33,10 @@ export const agentService = {
   /** The card this build would register, with the five verification checks. */
   card: () => api.get<AgentCard>('/agent/card'),
 
+  /** Update editable agent card metadata for the signed-in owner. */
+  updateCard: (payload: { name?: string; description?: string; card_url?: string }) =>
+    api.patch<AgentCard>('/agent/card', payload),
+
   /** The agent's own scoped identity, kept separate from the human's. */
   identity: () => api.get<AgentIdentity>('/agent/identity'),
 

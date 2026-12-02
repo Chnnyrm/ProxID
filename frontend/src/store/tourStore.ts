@@ -1,18 +1,19 @@
 /**
- * tourStore.ts - Global state for onboarding tours and demo story.
+ * tourStore.ts - Global state for onboarding tours and the 5-act story demo.
  * Pure ASCII only.
  */
 
 import { create } from 'zustand'
 
 export type TourPace = 'normal' | 'slow'
+export const TOTAL_ACTS = 5
 
 interface TourState {
   isTourActive: boolean
   tourType: 'quick' | 'story' | null
-  storyScene: number // Backwards compatibility for quick access
-  storyBeat: number // 0 to 22 (for 23 total beats)
-  storyStep: number // -1 for introductory card, 0..N for live steps
+  storyScene: number // Backwards compatibility alias for current act index
+  storyBeat: number // 0 to 4 (5 narrative acts)
+  storyStep: number // -1 for Act concept card, 0..N for live steps
   isPlaying: boolean
   pace: TourPace
   isDemoMode: boolean
@@ -26,7 +27,7 @@ interface TourState {
   setDemoMode: (isDemo: boolean) => void
 }
 
-const STORAGE_KEY = 'proxid_story_beat'
+const STORAGE_KEY = 'proxid_story_act'
 const PACE_STORAGE_KEY = 'proxid_tour_pace'
 
 const getInitialBeat = (): number => {
@@ -34,7 +35,7 @@ const getInitialBeat = (): number => {
   const saved = localStorage.getItem(STORAGE_KEY)
   if (saved !== null) {
     const parsed = parseInt(saved, 10)
-    if (!isNaN(parsed) && parsed >= 0 && parsed <= 22) return parsed
+    if (!isNaN(parsed) && parsed >= 0 && parsed < TOTAL_ACTS) return parsed
   }
   return 0
 }
@@ -59,39 +60,33 @@ export const useTourStore = create<TourState>((set) => ({
   setTourActive: (active, type = null) => {
     if (typeof document !== 'undefined') {
       if (active) {
-        document.documentElement.dataset.tourActive = 'true'
+        document.body.classList.add('tour-active')
       } else {
-        delete document.documentElement.dataset.tourActive
+        document.body.classList.remove('tour-active')
       }
     }
-    set({
-      isTourActive: active,
-      tourType: active ? type : null,
-      isPlaying: true,
-    })
+    set({ isTourActive: active, tourType: active ? type : null })
   },
 
   setStoryScene: (scene) => {
+    const clamped = Math.max(0, Math.min(scene, TOTAL_ACTS - 1))
     if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, scene.toString())
+      localStorage.setItem(STORAGE_KEY, String(clamped))
     }
-    set({ storyScene: scene, storyBeat: scene, storyStep: -1 })
+    set({ storyScene: clamped, storyBeat: clamped })
   },
 
   setStoryBeat: (beat) => {
+    const clamped = Math.max(0, Math.min(beat, TOTAL_ACTS - 1))
     if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, beat.toString())
+      localStorage.setItem(STORAGE_KEY, String(clamped))
     }
-    set({ storyBeat: beat, storyScene: beat, storyStep: -1 })
+    set({ storyBeat: clamped, storyScene: clamped })
   },
 
-  setStoryStep: (step) => {
-    set({ storyStep: step })
-  },
+  setStoryStep: (step) => set({ storyStep: step }),
 
-  setIsPlaying: (playing) => {
-    set({ isPlaying: playing })
-  },
+  setIsPlaying: (isPlaying) => set({ isPlaying }),
 
   setPace: (pace) => {
     if (typeof window !== 'undefined') {
@@ -100,7 +95,5 @@ export const useTourStore = create<TourState>((set) => ({
     set({ pace })
   },
 
-  setDemoMode: (isDemoMode) => {
-    set({ isDemoMode })
-  },
+  setDemoMode: (isDemoMode) => set({ isDemoMode }),
 }))

@@ -3,11 +3,32 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models.message import JobMessage
+
+
+async def get_by_id(db: AsyncSession, message_id: uuid.UUID) -> JobMessage | None:
+    """Fetch one job message by primary key, or None."""
+    result = await db.execute(select(JobMessage).where(JobMessage.id == message_id))
+    return result.scalar_one_or_none()
+
+
+async def update_body(db: AsyncSession, message: JobMessage, body: str) -> JobMessage:
+    """Update a message body and stamp edited_at."""
+    message.body = body.strip()
+    message.edited_at = datetime.now(timezone.utc)
+    await db.flush()
+    return message
+
+
+async def delete_message(db: AsyncSession, message: JobMessage) -> None:
+    """Delete a message row permanently."""
+    await db.delete(message)
+    await db.flush()
 
 
 async def list_by_job(

@@ -10,16 +10,22 @@
  * - Pure ASCII.
  */
 
-import { Check, Plus, Tag, X } from 'lucide-react'
+import { Check, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useAuth } from '@/hooks/useAuth'
-import { useCategories, useCreateCategory } from '@/hooks/useProviders'
+import {
+  useCategories,
+  useCreateCategory,
+  useDeleteCategory,
+  useRenameCategory,
+} from '@/hooks/useProviders'
 
 interface CategorySelectProps {
   value: string
   onChange: (categoryId: string) => void
-  categories?: Array<{ id: string; name: string }>
+  categories?: Array<{ id: string; name: string; created_by_id?: string | null }>
   label?: string
   placeholder?: string
   disabled?: boolean
@@ -37,13 +43,18 @@ export function CategorySelect({
   required = false,
   id = 'category-select',
 }: CategorySelectProps) {
-  const { isSignedIn } = useAuth()
+  const { isSignedIn, user } = useAuth()
   const fetchedCategories = useCategories()
   const createCategoryMutation = useCreateCategory()
+  const renameCategoryMutation = useRenameCategory()
+  const deleteCategoryMutation = useDeleteCategory()
 
-  const [localCategories, setLocalCategories] = useState<Array<{ id: string; name: string }>>([])
+  const [localCategories, setLocalCategories] = useState<Array<{ id: string; name: string; created_by_id?: string | null }>>([])
   const [isCreating, setIsCreating] = useState(false)
+  const [isManaging, setIsManaging] = useState(false)
   const [newCatName, setNewCatName] = useState('')
+  const [renameText, setRenameText] = useState('')
+  const [confirmDeleteCatOpen, setConfirmDeleteCatOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const allCategories = useMemo(() => {
@@ -112,17 +123,95 @@ export function CategorySelect({
           {label} {required && <span className="text-accent">*</span>}
         </label>
         {!isCreating && (
-          <button
-            type="button"
-            onClick={handleStartCreate}
-            data-testid="inline-create-category-btn"
-            className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-ink hover:underline cursor-pointer"
-          >
-            <Plus size={12} />
-            <span>Create new</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {isSignedIn && value && allCategories.find((c) => c.id === value && c.created_by_id === user?.id) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const sel = allCategories.find((c) => c.id === value)
+                  setRenameText(sel?.name || '')
+                  setError(null)
+                  setIsManaging((v) => !v)
+                }}
+                data-testid="inline-manage-category-btn"
+                className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-muted hover:text-ink"
+              >
+                <Pencil size={11} />
+                <span>Manage</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleStartCreate}
+              data-testid="inline-create-category-btn"
+              className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-ink hover:underline cursor-pointer"
+            >
+              <Plus size={12} />
+              <span>Create new</span>
+            </button>
+          </div>
         )}
       </div>
+
+      {!isCreating && isManaging && value && (
+        <div className="rounded-xl border border-line bg-sunken/50 p-2.5 space-y-2">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={renameText}
+              onChange={(e) => setRenameText(e.target.value)}
+              placeholder="Rename category..."
+              className="flex-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs text-ink"
+            />
+            <button
+              type="button"
+              disabled={renameCategoryMutation.isPending || !renameText.trim()}
+              onClick={async () => {
+                setError(null)
+                try {
+                  await renameCategoryMutation.mutateAsync({ categoryId: value, name: renameText.trim() })
+                  setIsManaging(false)
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Rename failed')
+                }
+              }}
+              className="rounded-lg border border-structural bg-ink px-2.5 py-1 text-[11px] font-bold text-page"
+            >
+              Rename
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteCatOpen(true)}
+              className="rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-red-700"
+              title="Delete category if unused"
+            >
+              <Trash2 size={12} />
+            </button>
+          </div>
+          {error && <p className="text-[11px] text-red-700">{error}</p>}
+          <ConfirmDialog
+            open={confirmDeleteCatOpen}
+            onOpenChange={setConfirmDeleteCatOpen}
+            title="Delete category?"
+            description={`Delete category "${allCategories.find((c) => c.id === value)?.name || ''}"? Only unused categories you created can be deleted.`}
+            confirmLabel="Delete category"
+            loading={deleteCategoryMutation.isPending}
+            onConfirm={() => {
+              void deleteCategoryMutation
+                .mutateAsync(value)
+                .then(() => {
+                  onChange('')
+                  setConfirmDeleteCatOpen(false)
+                  setIsManaging(false)
+                })
+                .catch((err) => {
+                  setConfirmDeleteCatOpen(false)
+                  setError(err instanceof Error ? err.message : 'Category cannot be deleted')
+                })
+            }}
+          />
+        </div>
+      )}
 
       {!isCreating ? (
         <select

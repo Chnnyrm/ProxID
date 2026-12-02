@@ -84,8 +84,10 @@ class User(Base, UuidPrimaryKeyMixin, TimestampMixin, DemoMarkMixin):
         Boolean, nullable=False, default=False, server_default="false"
     )
     agent_verification_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    # URL of the agent card the on-chain registration points at.
+    # URL and editable metadata of the agent card the on-chain registration points at.
     agent_card_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    agent_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    agent_description: Mapped[str | None] = mapped_column(Text, nullable=True)
     agent_autonomy_level: Mapped[str] = mapped_column(
         String(16), nullable=False, default="off", server_default="off"
     )

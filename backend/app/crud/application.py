@@ -64,7 +64,30 @@ async def list_by_job(db: AsyncSession, job_id: uuid.UUID) -> list[Application]:
 
 
 async def list_applied_job_ids(db: AsyncSession, applicant_id: uuid.UUID) -> set[uuid.UUID]:
-    """Return the set of job IDs this user has already applied to."""
-    stmt = select(Application.job_id).where(Application.applicant_id == applicant_id)
+    """Return the set of non-withdrawn job IDs this user has applied to."""
+    stmt = select(Application.job_id).where(
+        Application.applicant_id == applicant_id,
+        Application.status != "withdrawn",
+    )
     res = await db.execute(stmt)
     return set(res.scalars().all())
+
+
+async def list_by_applicant(db: AsyncSession, applicant_id: uuid.UUID) -> list[Application]:
+    """Return all applications submitted by an applicant, newest first."""
+    stmt = (
+        select(Application)
+        .where(Application.applicant_id == applicant_id)
+        .order_by(Application.created_at.desc())
+    )
+    res = await db.execute(stmt)
+    return list(res.scalars().all())
+
+
+async def set_status(
+    db: AsyncSession, application: Application, status: str
+) -> Application:
+    """Persist an updated application status."""
+    application.status = status
+    await db.flush()
+    return application

@@ -8,7 +8,6 @@
 
 import { Bot, Briefcase, Home, MapPin, User, Wrench } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
 
 import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'

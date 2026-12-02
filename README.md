@@ -55,9 +55,9 @@ All transactions and CIS-8004 tokens below were queried and verified against `cc
 | **Sponsored x402 Transfer (Sponsor + Payer)** | `d01bedd0f347f4d07b5a3954db122786e4019b372cf76494fb68bb394abd5d09` | [View on CCDExplorer](https://ccdexplorer.io/testnet/transaction/d01bedd0f347f4d07b5a3954db122786e4019b372cf76494fb68bb394abd5d09) |
 | **Sponsored x402 Transfer #2** | `69aabcd04aad2d137b499ed614d55b796e60dd845e81a8166692c8dedd5e2479` | [View on CCDExplorer](https://ccdexplorer.io/testnet/transaction/69aabcd04aad2d137b499ed614d55b796e60dd845e81a8166692c8dedd5e2479) |
 | **CIS-8004 Registration (`Apex Facility`, Token `1600`)** | `2385d5b4cc6774b40614d3bee779892c0237b8c78a3219074609921c91c683a0` | [View on CCDExplorer](https://ccdexplorer.io/testnet/transaction/2385d5b4cc6774b40614d3bee779892c0237b8c78a3219074609921c91c683a0) |
-| **Consumer Agent (`proxidAI` Token `1421`, dup `1422`)** | `ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9WYkLHrvgpW1rXAAG9` | [Verify via MCP](https://agent-registry-mcp.concordium.com/v1/verify-agent-card/JyP9WYkLHrvgpW1rXAAG9) |
-| **Business Agent (`Apex Facility` Token `1600`)** | `ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9V6UVx4QK8BWmozu8q` | [Verify via MCP](https://agent-registry-mcp.concordium.com/v1/verify-agent-card/JyP9V6UVx4QK8BWmozu8q) |
-| **Article 12 Audit Trail Anchoring** | Live PostgreSQL holds `283` salted records (`0` anchored on chain today) | `/activity` + `https://proxid.onrender.com/anchor` |
+| **Consumer Agent (`proxidAI` Token `1421`, dup `1422`)** | `ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9WYkLHrvgpW1rXAAG9` | [Verify via MCP](https://agent-registry-mcp.concordium.com/v1/verify-agent-card/JyP9WYkLHrvgpW1rXAAG9) / [Dashboard](https://agent-registry.concordium.com/dashboard?network=testnet) |
+| **Business Agent (`Apex Facility` Token `1600`)** | `ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9V6UVx4QK8BWmozu8q` | [Verify via MCP](https://agent-registry-mcp.concordium.com/v1/verify-agent-card/JyP9V6UVx4QK8BWmozu8q) / [Dashboard](https://agent-registry.concordium.com/dashboard?network=testnet) |
+| **Article 12 Audit Trail Anchoring** | `60` anchored records observed in live audit sample (including batch tx `a122fabcd007af64b270c8edc66acb87a2a47ac218e788a33a4cab7331e2e6bf` anchoring `50` records) | [View Batch on CCDExplorer](https://ccdexplorer.io/testnet/transaction/a122fabcd007af64b270c8edc66acb87a2a47ac218e788a33a4cab7331e2e6bf) |
 
 **Three-Role Settlement Accounts (CCD Testnet):**
 - **Sponsor (covers gas):** `3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW` (also registered NFT owner of tokens `1421` and `1600`)
@@ -86,7 +86,7 @@ Every image below was captured directly from [https://proxid-psi.vercel.app](htt
 | --- | --- |
 | ![Audit trail with salted record hashes and pending anchor state](docs/screenshots/08-activity.png) | ![Sponsored account transaction success on CCDExplorer](docs/screenshots/09-explorer.png) |
 
-| Mobile Map (`390x844`) | Mobile Agent (`390x844`) | Interactive Story Tour (23 Beats) |
+| Mobile Map (`390x844`) | Mobile Agent (`390x844`) | Interactive Story Tour (5 Acts) |
 | --- | --- | --- |
 | ![Mobile map viewport](docs/screenshots/10-mobile-map.png) | ![Mobile agent shortlist viewport](docs/screenshots/11-mobile-agent.png) | ![Story Tour mid-scene spotlight](docs/screenshots/12-tour.png) |
 
@@ -107,36 +107,27 @@ Unlike web apps that force users to open a browser tab for every button press, P
 
 ---
 
-## Interactive 23-Beat Story Tour
+## Five-Act Narrative Story Tour (`?demo=1` Recording Mode)
 
-Inside `/profile` -> **Tours & Walkthroughs**, users and judges can launch the scripted **Story Demo (`23` Beats)**: `12` agent capability beats and `11` Concordium trust beats. The operator navigates across real routes, highlights DOM targets (`tour-mic`, consent cards, CIS-8004 badges, Verify & Pay) with SVG spotlight cutouts and `1.0x Normal` / `1.5x Slow` playback controls.
+Inside `/profile` -> **Tours & Walkthroughs**, or automatically by opening `/services?demo=1` with zero clicks required, users and judges can run the **Five-Act Narrative Story Tour**:
 
-![Live recording preview of the ProxID Story Tour](docs/screenshots/story-tour.gif)
+1. **Act 1 - The Problem (`~25s`):** `/map` zoomed out across scattered pins -- trusting a stranger with your home and money.
+2. **Act 2 - The App + Honest Turn (`~40s`):** `/services` ranked list, radius filter, photos, and Verified Human badges -- plus the honest turn: forms and filter sliders are still friction in an emergency.
+3. **Act 3 - The Agent (`~60s`):** `/agent` translating `"my back hurts"` without quizzing the user, `"find me a plumber"` with tool chips, `"what did I just ask?"` persisted conversation memory, and agent-created listings appearing live on `/services`.
+4. **Act 4 - The Problem With the Agent (`~40s`):** Why trust an agent that can book and spend? Stops at explicit human consent, `5,000 CCD` per-payment / `20,000 CCD` daily caps, and deny-by-default recipient allowlists.
+5. **Act 5 - Concordium + Closing Honesty Card (`~70s`):** `/profile` ZK personhood & `18+` proof, `/agent` CIS-8004 tokens `#1421` and `#1600` with 5-point live verification, x402 three-account settlement in the Job Room, `/activity` Article 12 anchored hash, and a Closing Honesty Card separating live Testnet capabilities from Mainnet roadmap before returning to `/services`.
+
+Recording mode (`?demo=1`) suppresses popups (`LocationPromptModal`, `OnboardingOverlay`, `PwaInstallPrompt`), works on empty fresh accounts via fallback spotlight targets, stays legible at `1440px` and `390px`, and provides a Pause/Play toggle plus skippable Act tabs.
 
 ---
 
-## What `proxidAI` Can Do
+## Full Entity CRUD (`By Hand` & `proxidAI`)
 
-All `17` backend tools declared in `backend/app/services/agent_tools.py` are executed inside a policy/consent boundary (`agent_policy.py` and `spending_policy.py`):
+Every primary marketplace entity supports full Create, Read, Update, and Delete/Close operations both through inline UI controls and through authenticated `proxidAI` agent tools (`backend/app/services/agent_tools.py`), enforcing server-side ownership checks, destructive confirmation dialogs naming affected items, and Undo toast reversibility:
 
-| Tool | Purpose | Auth & Guardrails |
-| --- | --- | --- |
-| `search_providers` | Query nearby service listings via PostGIS distance | Respects active user coordinates and radius (`km`) |
-| `search_jobs` | Filter open community jobs nearby | Proximity ranked |
-| `get_provider_reputation` | Inspect completed jobs, ratings, and ZK badge status | Public read |
-| `post_job` | Turn natural language request into a structured job | Authenticated user; Article 12 logged |
-| `create_service_listing` | Publish a provider trade offering with pricing | Authenticated provider |
-| `update_service_listing` | Modify listing description, price, or photos | Owner check |
-| `create_category` | Dynamically create emerging local trade categories | Schema validated |
-| `hire_provider` | Assign a job to a chosen provider and open Job Room | Client ownership + consent logged |
-| `apply_job` / `apply_to_job` | Submit provider application onto an open job | Verified provider preference |
-| `accept_job` | Accept an application and lock agreement terms | Client ownership check |
-| `request_identity_verification` | Issue a single-use domain-bound Concordium ZK request | `CONCORDIUM_BOUND_DOMAIN` bound |
-| `send_message` | Post coordinated messages in a job room thread | Participant check + Article 12 logged |
-| `my_jobs` | Summarise open, assigned, and pending-payment jobs | Scoped to active user |
-| `set_my_location` | Update active neighbourhood coordinates | User profile / location store |
-| `initiate_x402_payment` | Request quote + payment requirements from facilitator | Cap + allowlist checked |
-| `settle_x402_payment` / `pay_for_service` | Settle agreed amount to provider counterparty via x402 | Human consent required; self-payment refused; daily/per-tx caps |
+- **UI controls:** Edit and delete/close actions on own `ServiceCard`, `ServiceDetailPage`, `JobCard`, `JobDetailPage`, `JobRoomPage` messages (within `15` minute edit window), `CategorySelect` custom category rename/unused delete, `NotificationBell` read/delete, `ProfilePage` all fields, and `AgentPage` agent card metadata + CIS-8004 re-registration.
+- **Soft-delete integrity:** Deleted service listings set `deleted_at` and leave public nearby search/maps while preserving historical job room and x402 payment receipt references cleanly.
+- **Agent CRUD tools (in addition to discovery, messaging, verification, and x402 settlement):** `update_job`, `delete_job`, `close_job`, `update_service_listing`, `delete_service_listing`, `withdraw_application`, `delete_message`, `rename_category`, and `delete_category`. Destructive requests (`"delete my open jobs"`) inspect matching targets, refuse silent deletion without confirmation, name exact titles/counts, and execute only on explicit user confirmation.
 
 ---
 
@@ -157,7 +148,7 @@ All `17` backend tools declared in `backend/app/services/agent_tools.py` are exe
 
 1. **Client-Side Spend Isolation Instead of Protocol Account Locks:** Concordium's delegated Agent IDP (`CONCORDIUM_AGENT_IDP_URL`) and protocol-level account lock credentials are currently DevNet-only. On Testnet, `proxidAI` operates with a separate low-balance payer account (`4EuB...`), client-side per-payment (`5000.0`) and daily (`20000.0`) caps, a deny-by-default recipient allowlist (`AGENT_RECIPIENT_ALLOWLIST`), and server-enforced self-payment rejection rather than on-chain smart-account spending locks.
 2. **CIS-8004 Agent Card Metadata Hash Mismatch:** Both on-chain CIS-8004 tokens store legacy `metadata_hash` digests that do not match the exact bytes currently served on Vercel (`proxidAI` token `1421`: `abe25d51...` on-chain vs `3a8e94cc...` live; `Apex Facility` token `1600`: `9e59571c...` on-chain vs `89ed2200...` live). Rather than hiding this check, the UI's 5-point verifier (`AgentCardVerification.tsx`) highlights `HASH MISMATCH DETECTED` and displays both hashes side by side.
-3. **Live Audit Batch Anchoring & Deterministic LLM Fallback:** In the live production database today, `283` EU AI Act Article 12 rows carry valid salted `payload_hash` digests, while `POST /api/v1/audit/anchor-pending` returns `anchored: 0` (`X402_FACILITATOR_URL` is not wired on the Vercel backend instance, even though `https://proxid.onrender.com/anchor` is ready). Additionally, when no external LLM key is attached to the deployment, `proxidAI` runs deterministic routing rules and flags `Model is not connected; answering via deterministic fallback rules` in the conversation thread.
+3. **Audit Anchoring & Facilitator Wiring (`X402_FACILITATOR_URL`):** `POST /api/v1/audit/anchor-pending` delegates `RegisterData` anchoring to the Node x402 service configured via `X402_FACILITATOR_URL` (for example `https://proxid.onrender.com`). When `X402_FACILITATOR_URL` is unset, `anchor_pending` raises `NotConfiguredError` (HTTP `503` with `reason`) rather than returning silent `anchored: 0`. Once configured in production, `60` anchored records were observed in live PostgreSQL (including `batch_reference: a122fabcd007af64b270c8edc66acb87a2a47ac218e788a33a4cab7331e2e6bf`). Additionally, when no external LLM key is attached to the deployment, `proxidAI` runs deterministic routing rules and flags `Model is not connected; answering via deterministic fallback rules` in the conversation thread.
 
 ---
 
@@ -188,7 +179,7 @@ Browser / PWA (React 19, Vite, Tailwind, Leaflet, @concordium/verification-web-u
 ### 1. Backend verification & API server
 ```bash
 cd backend
-cp .env.example .env   # Fill DATABASE_URL, SECRET_KEY (>=32 chars), CONCORDIUM_BOUND_DOMAIN
+cp .env.example .env   # Fill DATABASE_URL, SECRET_KEY (>=32 chars), CONCORDIUM_BOUND_DOMAIN, X402_FACILITATOR_URL
 ./check_deployable.sh
 /tmp/proxid-deployable/bin/python arch_check.py
 /tmp/proxid-deployable/bin/pytest

@@ -50,6 +50,15 @@ export interface JobCreateBody {
   image_urls?: string[]
 }
 
+export interface JobUpdateBody {
+  title?: string
+  description?: string
+  price?: number
+  category_id?: string | null
+  image_url?: string | null
+  image_urls?: string[]
+}
+
 export interface MessageCreateBody {
   body: string
 }

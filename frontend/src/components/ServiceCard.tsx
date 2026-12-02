@@ -14,27 +14,44 @@
  * - Pure ASCII.
  */
 
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Pause, Pencil, Play, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { TradespersonIllustration } from '@/components/illustrations/CartoonIllustrations'
 import { ListingSlideshow } from '@/components/ListingSlideshow'
 import { SafeImage } from '@/components/SafeImage'
-import { usePrefetchService } from '@/hooks/useProviders'
+import { useAuth } from '@/hooks/useAuth'
+import {
+  useDeleteListing,
+  usePrefetchService,
+  useRestoreListing,
+  useToggleListingActive,
+} from '@/hooks/useProviders'
 import { distance as formatDistance, money } from '@/lib/format'
 import { useLightboxStore } from '@/store/lightboxStore'
+import { useUndoStore } from '@/store/undoStore'
 import type { ServiceListing } from '@/types/api'
 
 export function ServiceCard({
   service,
-  onBook,
+  onBook: _onBook,
 }: {
   service: ServiceListing
   onBook?: (service: ServiceListing) => void
 }) {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const prefetchService = usePrefetchService()
   const openLightbox = useLightboxStore((state) => state.openLightbox)
+  const toggleActive = useToggleListingActive()
+  const deleteListing = useDeleteListing()
+  const restoreListing = useRestoreListing()
+  const showUndo = useUndoStore((state) => state.showNotice)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+
+  const isOwner = user?.id === service.provider_id
   const initials = (service.provider_display_name || 'PR').slice(0, 2).toUpperCase()
   const displayPrice = money(service.price, service.currency)
   const serviceImages = (service.image_urls && service.image_urls.length > 0)
@@ -42,6 +59,7 @@ export function ServiceCard({
     : (service.image_url ? [service.image_url] : [])
 
   return (
+    <>
     <Link
       to={`/services/${service.id}`}
       data-testid="service-card"
@@ -139,20 +157,102 @@ export function ServiceCard({
         </div>
 
         {/* Price + Action Row with Chevron */}
-        <div className="flex items-center justify-between gap-3 border-t border-line pt-3 mt-1">
+        <div className="flex items-center justify-between gap-2 border-t border-line pt-3 mt-1">
           <div>
             <span className="block font-mono text-[9px] uppercase text-muted tracking-wider">
-              Standard Rate
+              {!service.is_active ? 'Paused' : 'Standard Rate'}
             </span>
             <span className="font-bold text-sm text-ink">{displayPrice}</span>
           </div>
 
-          <div className="inline-flex items-center gap-1 text-xs font-mono font-bold text-ink group-hover:translate-x-1 transition-transform">
-            <span>View Service</span>
-            <ChevronRight size={15} />
-          </div>
+          {isOwner ? (
+            <div
+              className="flex items-center gap-1"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+              }}
+            >
+              <button
+                type="button"
+                data-testid="service-card-edit-btn"
+                title="Edit listing"
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  navigate(`/services/${service.id}?edit=1`)
+                }}
+                className="rounded-lg border border-line bg-surface p-1.5 text-ink hover:bg-sunken"
+              >
+                <Pencil size={12} />
+              </button>
+              <button
+                type="button"
+                data-testid="service-card-pause-btn"
+                title={service.is_active ? 'Pause listing' : 'Resume listing'}
+                disabled={toggleActive.isPending}
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  const nextActive = !service.is_active
+                  void toggleActive
+                    .mutateAsync({ serviceId: service.id, isActive: nextActive })
+                    .then(() => {
+                      showUndo(
+                        nextActive
+                          ? `Resumed "${service.title}".`
+                          : `Paused "${service.title}".`,
+                        () =>
+                          toggleActive
+                            .mutateAsync({ serviceId: service.id, isActive: !nextActive })
+                            .then(() => undefined),
+                      )
+                    })
+                }}
+                className="rounded-lg border border-line bg-surface p-1.5 text-ink hover:bg-sunken"
+              >
+                {service.is_active ? <Pause size={12} /> : <Play size={12} />}
+              </button>
+              <button
+                type="button"
+                data-testid="service-card-delete-btn"
+                title="Delete listing"
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setConfirmDeleteOpen(true)
+                }}
+                className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-700 hover:bg-red-500/20"
+              >
+                <Trash2 size={12} />
+              </button>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1 text-xs font-mono font-bold text-ink group-hover:translate-x-1 transition-transform">
+              <span>View Service</span>
+              <ChevronRight size={15} />
+            </div>
+          )}
         </div>
       </div>
     </Link>
+    <ConfirmDialog
+      open={confirmDeleteOpen}
+      onOpenChange={setConfirmDeleteOpen}
+      title={`Delete "${service.title}"?`}
+      description={`Soft-delete "${service.title}"? It will be hidden from discovery, while past job receipts continue to resolve cleanly.`}
+      confirmLabel="Delete listing"
+      loading={deleteListing.isPending}
+      onConfirm={() => {
+        void deleteListing.mutateAsync(service.id).then(() => {
+          setConfirmDeleteOpen(false)
+          showUndo(
+            `Deleted listing "${service.title}". Past receipts remain accessible.`,
+            () => restoreListing.mutateAsync(service.id).then(() => undefined),
+          )
+        })
+      }}
+    />
+  </>
   )
 }

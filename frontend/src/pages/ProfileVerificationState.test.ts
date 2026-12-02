@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest'
 describe('Concordium Verification Card State Machine', () => {
   it('correctly models the 4 core states: not started, awaiting wallet, proof received, verified', () => {
     // 1. Not started
-    const notStartedState = { userVerified: false, override: null, attempt: null }
+    const notStartedState: { userVerified: boolean; override: string | null; attempt: { status?: string } | null } = {
+      userVerified: false,
+      override: null,
+      attempt: null,
+    }
     const getState1 = () => {
       if (notStartedState.userVerified) return 'verified'
       if (notStartedState.override) return notStartedState.override

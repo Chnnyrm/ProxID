@@ -96,3 +96,47 @@ async def update_listing(
 ) -> ServiceOut:
     """Change a listing the caller owns."""
     return await container.listings.update_listing(db, current_user, service_id, payload)
+
+
+@router.post("/{service_id}/pause", response_model=ServiceOut)
+async def pause_listing(
+    service_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> ServiceOut:
+    """Pause an owned service listing."""
+    return await container.listings.set_listing_active(db, current_user, service_id, False)
+
+
+@router.post("/{service_id}/resume", response_model=ServiceOut)
+async def resume_listing(
+    service_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> ServiceOut:
+    """Resume a paused service listing."""
+    return await container.listings.set_listing_active(db, current_user, service_id, True)
+
+
+@router.delete("/{service_id}", response_model=ServiceOut)
+async def delete_listing(
+    service_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> ServiceOut:
+    """Soft-delete an owned service listing so past receipts still resolve."""
+    return await container.listings.soft_delete_listing(db, current_user, service_id)
+
+
+@router.post("/{service_id}/restore", response_model=ServiceOut)
+async def restore_listing(
+    service_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> ServiceOut:
+    """Restore a soft-deleted listing owned by the caller."""
+    return await container.listings.restore_listing(db, current_user, service_id)

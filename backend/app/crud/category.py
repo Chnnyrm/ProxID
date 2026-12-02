@@ -8,6 +8,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models.category import Category
+from ..models.job import Job
+from ..models.service import ServiceListing
 
 
 async def list_all(db: AsyncSession) -> list[Category]:
@@ -72,3 +74,42 @@ async def create(
     db.add(category)
     await db.flush()
     return category
+
+
+async def update_category(
+    db: AsyncSession,
+    category: Category,
+    *,
+    name: str,
+    slug: str,
+    description: str | None = None,
+) -> Category:
+    """Update name, slug, and optional description on a category."""
+    category.name = name.strip()
+    category.slug = slug.strip().lower()
+    if description is not None:
+        category.description = description
+    await db.flush()
+    return category
+
+
+async def count_references(db: AsyncSession, category_id: uuid.UUID) -> int:
+    """Return total jobs and non-deleted listings referencing this category."""
+    job_count = (
+        await db.execute(select(func.count(Job.id)).where(Job.category_id == category_id))
+    ).scalar_one() or 0
+    service_count = (
+        await db.execute(
+            select(func.count(ServiceListing.id)).where(
+                ServiceListing.category_id == category_id,
+                ServiceListing.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one() or 0
+    return int(job_count) + int(service_count)
+
+
+async def delete_category(db: AsyncSession, category: Category) -> None:
+    """Delete an unused category row permanently."""
+    await db.delete(category)
+    await db.flush()

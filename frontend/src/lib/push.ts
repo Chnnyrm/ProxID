@@ -45,7 +45,7 @@ export async function syncPushSubscription(): Promise<boolean> {
       const publicKey = res.public_key
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlB64ToUint8Array(publicKey),
+        applicationServerKey: urlB64ToUint8Array(publicKey) as unknown as BufferSource,
       })
     }
     const subJSON = subscription.toJSON()
@@ -91,7 +91,7 @@ export async function subscribeToPushNotifications(): Promise<boolean> {
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlB64ToUint8Array(publicKey),
+        applicationServerKey: urlB64ToUint8Array(publicKey) as unknown as BufferSource,
       })
     }
 

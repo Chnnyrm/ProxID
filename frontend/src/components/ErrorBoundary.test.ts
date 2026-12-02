@@ -156,7 +156,6 @@ describe('ErrorBoundary', () => {
     })
 
     it('renders retry button and allows retry for retryable errors', () => {
-      const boundary = React.createElement(ErrorBoundary, null, React.createElement('div', null, 'Child'))
       const instance = new ErrorBoundary({
         children: React.createElement('div', null, 'Child'),
       })

@@ -12,42 +12,77 @@
  */
 
 import {
+  AlertTriangle,
   ArrowLeft,
-  Briefcase,
   Check,
-  CheckCircle2,
   ChevronRight,
-  Clock,
   Compass,
   MapPin,
-  ShieldCheck,
-  Sparkles,
-  Zap,
+  Pause,
+  Pencil,
+  Play,
+  RotateCcw,
+  Trash2,
+  X,
 } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 
+import { CategorySelect } from '@/components/CategorySelect'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EmptyState } from '@/components/EmptyState'
-import { ErrorState } from '@/components/ErrorState'
 import { HeroGallery } from '@/components/HeroGallery'
+import { ImageMultiUpload } from '@/components/ImageMultiUpload'
 import { TradespersonIllustration } from '@/components/illustrations/CartoonIllustrations'
 import { SafeImage } from '@/components/SafeImage'
 import { Button } from '@/components/ui/button'
-import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { useAuth } from '@/hooks/useAuth'
-import { useListing } from '@/hooks/useProviders'
+import {
+  useDeleteListing,
+  useListing,
+  useRestoreListing,
+  useToggleListingActive,
+  useUpdateListing,
+} from '@/hooks/useProviders'
 import { distance as formatDistance, money } from '@/lib/format'
 import { useLightboxStore } from '@/store/lightboxStore'
-import type { ServiceListing } from '@/types/api'
+import { useUndoStore } from '@/store/undoStore'
 
 export function ServiceDetailPage() {
   const { serviceId } = useParams<{ serviceId: string }>()
-  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { isSignedIn, user } = useAuth()
   const { data: service, isLoading, isError, refetch } = useListing(serviceId)
+  const updateListing = useUpdateListing()
+  const toggleActive = useToggleListingActive()
+  const deleteListing = useDeleteListing()
+  const restoreListing = useRestoreListing()
+  const showUndo = useUndoStore((state) => state.showNotice)
   const openLightbox = useLightboxStore((state) => state.openLightbox)
   const [isHiring, setIsHiring] = useState(false)
   const [hireSubmitted, setHireSubmitted] = useState(false)
+  const [isEditing, setIsEditing] = useState(searchParams.get('edit') === '1')
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDesc, setEditDesc] = useState('')
+  const [editPrice, setEditPrice] = useState('')
+  const [editRadius, setEditRadius] = useState('')
+  const [editCatId, setEditCatId] = useState('')
+  const [editImages, setEditImages] = useState<string[]>([])
+  const [editError, setEditError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!service) return
+    setEditTitle(service.title)
+    setEditDesc(service.description || '')
+    setEditPrice(String(service.price))
+    setEditRadius(String(service.radius_km || 5))
+    setEditCatId(service.category_id || '')
+    const imgs = service.image_urls && service.image_urls.length > 0
+      ? service.image_urls
+      : (service.image_url ? [service.image_url] : [])
+    setEditImages(imgs)
+  }, [service])
 
   if (isLoading) {
     return (
@@ -94,6 +129,39 @@ export function ServiceDetailPage() {
     ? service.image_urls
     : (service.image_url ? [service.image_url] : [])
 
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setEditError(null)
+    const numPrice = parseFloat(editPrice)
+    const numRadius = parseFloat(editRadius)
+    if (!editTitle.trim() || Number.isNaN(numPrice) || numPrice <= 0) {
+      setEditError('Provide a valid title and positive price.')
+      return
+    }
+    try {
+      await updateListing.mutateAsync({
+        serviceId: service.id,
+        data: {
+          title: editTitle.trim(),
+          description: editDesc.trim() || null,
+          price: numPrice,
+          radius_km: Number.isNaN(numRadius) || numRadius <= 0 ? 5 : numRadius,
+          category_id: editCatId || null,
+          image_urls: editImages,
+          image_url: editImages[0] ?? null,
+        },
+      })
+      setIsEditing(false)
+      if (searchParams.has('edit')) {
+        searchParams.delete('edit')
+        setSearchParams(searchParams, { replace: true })
+      }
+      void refetch()
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Failed to update listing.')
+    }
+  }
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 space-y-6 animate-fade-rise">
       {/* Back breadcrumb */}
@@ -106,6 +174,31 @@ export function ServiceDetailPage() {
           <span>Back to Services</span>
         </Link>
       </div>
+
+      {service.is_deleted && (
+        <div
+          data-testid="listing-soft-deleted-banner"
+          className="rounded-2xl border-2 border-structural bg-accent-wash px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-ink"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle size={16} className="shrink-0 text-accent" />
+            <span>
+              This listing has been deleted by the provider. Past receipts and completed job references still resolve on record.
+            </span>
+          </div>
+          {isSelf && (
+            <Button
+              size="sm"
+              intent="secondary"
+              disabled={restoreListing.isPending}
+              onClick={() => void restoreListing.mutateAsync(service.id).then(() => refetch())}
+            >
+              <RotateCcw size={13} className="mr-1" />
+              Restore listing
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Hero Gallery with Thumbnails & Lightbox */}
       <div data-testid="listing-photo">
@@ -165,8 +258,70 @@ export function ServiceDetailPage() {
                 <span>Hire request sent!</span>
               </div>
             ) : isSelf ? (
-              <div className="text-center font-mono text-xs text-muted py-2">
-                This is your own listing
+              <div className="space-y-2">
+                <div className="text-center font-mono text-xs text-muted">
+                  {service.is_deleted
+                    ? 'Soft-deleted (receipts retained)'
+                    : service.is_active
+                      ? 'Your active listing'
+                      : 'Paused listing'}
+                </div>
+                {!service.is_deleted && (
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      size="sm"
+                      intent="secondary"
+                      data-testid="service-detail-edit-btn"
+                      onClick={() => setIsEditing((v) => !v)}
+                    >
+                      <Pencil size={13} className="mr-1" />
+                      {isEditing ? 'Close Editor' : 'Edit Listing'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      intent="secondary"
+                      data-testid="service-detail-pause-btn"
+                      disabled={toggleActive.isPending}
+                      onClick={() => {
+                        const nextActive = !service.is_active
+                        void toggleActive
+                          .mutateAsync({ serviceId: service.id, isActive: nextActive })
+                          .then(() => {
+                            showUndo(
+                              nextActive
+                                ? `Resumed "${service.title}".`
+                                : `Paused "${service.title}".`,
+                              () =>
+                                toggleActive
+                                  .mutateAsync({ serviceId: service.id, isActive: !nextActive })
+                                  .then(() => undefined),
+                            )
+                          })
+                      }}
+                    >
+                      {service.is_active ? (
+                        <>
+                          <Pause size={13} className="mr-1" />
+                          Pause Listing
+                        </>
+                      ) : (
+                        <>
+                          <Play size={13} className="mr-1" />
+                          Resume Listing
+                        </>
+                      )}
+                    </Button>
+                    <Button
+                      size="sm"
+                      intent="danger"
+                      data-testid="service-detail-delete-btn"
+                      onClick={() => setConfirmDeleteOpen(true)}
+                    >
+                      <Trash2 size={13} className="mr-1" />
+                      Delete Listing
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <button
@@ -191,7 +346,131 @@ export function ServiceDetailPage() {
             {service.description || 'No detailed description provided for this listing.'}
           </p>
         </div>
+
+        {isSelf && isEditing && !service.is_deleted && (
+          <form
+            onSubmit={handleSaveEdit}
+            data-testid="service-detail-edit-form"
+            className="border-t border-line pt-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-bold text-ink">Edit Service Listing</h2>
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="rounded-lg p-1 text-muted hover:text-ink"
+                aria-label="Close editor"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {editError && (
+              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-700">
+                {editError}
+              </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                  Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                  Price (NGN)
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={editPrice}
+                  onChange={(e) => setEditPrice(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                  Radius (km)
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={0.5}
+                  max={100}
+                  step={0.5}
+                  value={editRadius}
+                  onChange={(e) => setEditRadius(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <CategorySelect value={editCatId} onChange={setEditCatId} />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                  Service Images
+                </label>
+                <ImageMultiUpload
+                  value={editImages}
+                  onChange={setEditImages}
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button type="button" intent="secondary" size="sm" onClick={() => setIsEditing(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={updateListing.isPending}>
+                {updateListing.isPending ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </div>
+          </form>
+        )}
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title={`Delete "${service.title}"?`}
+        description={`Soft-delete "${service.title}"? It will no longer appear in nearby search or maps, while past receipts will continue to resolve cleanly.`}
+        confirmLabel="Delete listing"
+        loading={deleteListing.isPending}
+        onConfirm={() => {
+          void deleteListing.mutateAsync(service.id).then(() => {
+            setConfirmDeleteOpen(false)
+            showUndo(
+              `Deleted listing "${service.title}". Past receipts still resolve.`,
+              () => restoreListing.mutateAsync(service.id).then(() => undefined),
+            )
+          })
+        }}
+      />
 
       {/* Provider Card */}
       <div className="rounded-2xl border border-line bg-surface p-6 sm:p-7 shadow-sm space-y-4">

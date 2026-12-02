@@ -101,3 +101,27 @@ export function useRegisterApex() {
     },
   })
 }
+
+/** Update editable metadata on caller's agent card. */
+export function useUpdateAgentCard() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: { name?: string; description?: string; card_url?: string }) =>
+      agentService.updateCard(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: agentKeys.card })
+    },
+  })
+}
+
+/** Re-register caller's agent card on CIS-8004. */
+export function useRegisterMyAgent() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => agentService.register(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: agentKeys.card })
+      void queryClient.invalidateQueries({ queryKey: ['agent', 'registry'] })
+    },
+  })
+}

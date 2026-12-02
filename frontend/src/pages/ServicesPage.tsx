@@ -11,13 +11,10 @@
  */
 
 import {
-  Compass,
   Crosshair,
   Map as MapIcon,
   Plus,
-  RefreshCw,
   Search,
-  SlidersHorizontal,
   Wrench,
   X,
 } from 'lucide-react'
@@ -25,7 +22,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { CategorySelect } from '@/components/CategorySelect'
-import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { ImageMultiUpload } from '@/components/ImageMultiUpload'
 import { ServiceCard } from '@/components/ServiceCard'
@@ -38,7 +34,6 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { useAuthStore } from '@/store/authStore'
 import { useLocationStore } from '@/store/locationStore'
-import type { ServiceListing } from '@/types/api'
 
 export function ServicesPage() {
   const { isSignedIn, isLoading, user } = useAuth()
