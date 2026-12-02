@@ -17,6 +17,13 @@ class CategoryCreate(TrimmedText):
     description: str | None = Field(default=None, max_length=500)
 
 
+class CategoryUpdate(TrimmedText):
+    """Rename or update description on a category created by the caller."""
+
+    name: str = Field(min_length=2, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+
+
 class CategoryOut(OutputModel):
     """A category as a picker needs it."""
 

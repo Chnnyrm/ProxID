@@ -9,7 +9,7 @@ import uuid
 from typing import Any
 
 from pywebpush import WebPushException, webpush
-from sqlalchemy import select, update
+from sqlalchemy import delete as sa_delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.config import Settings
@@ -71,6 +71,31 @@ async def mark_as_read(
         update(Notification)
         .where(Notification.id == notification_id, Notification.user_id == user_id)
         .values(is_read=True)
+    )
+    result = await db.execute(stmt)
+    await db.flush()
+    return bool(result.rowcount and result.rowcount > 0)
+
+
+async def mark_all_as_read(db: AsyncSession, user_id: uuid.UUID) -> int:
+    """Mark all unread notifications for this user as read."""
+    stmt = (
+        update(Notification)
+        .where(Notification.user_id == user_id, Notification.is_read.is_(False))
+        .values(is_read=True)
+    )
+    result = await db.execute(stmt)
+    await db.flush()
+    return int(result.rowcount or 0)
+
+
+async def delete_for_user(
+    db: AsyncSession, notification_id: uuid.UUID, user_id: uuid.UUID
+) -> bool:
+    """Delete a notification belonging to this user."""
+    stmt = sa_delete(Notification).where(
+        Notification.id == notification_id,
+        Notification.user_id == user_id,
     )
     result = await db.execute(stmt)
     await db.flush()

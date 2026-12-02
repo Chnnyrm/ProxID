@@ -82,6 +82,8 @@ class ServiceOut(OutputModel):
     image_url: str | None = None
     image_urls: list[str] = Field(default_factory=list)
     is_active: bool
+    is_deleted: bool = False
+    deleted_at: datetime | None = None
     distance_km: float | None = None
     provider_display_name: str | None = None
     provider_avatar_url: str | None = None

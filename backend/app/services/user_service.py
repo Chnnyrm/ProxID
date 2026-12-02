@@ -136,6 +136,39 @@ class UserService:
         await db.flush()
         return user
 
+    async def update_agent_card_metadata(
+        self,
+        db: AsyncSession,
+        user: User,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        card_url: str | None = None,
+    ) -> User:
+        """Update editable CIS-8004 agent card metadata owned by this user."""
+        if name is not None:
+            cleaned_name = name.strip()
+            if len(cleaned_name) < 2:
+                raise ValidationError(
+                    "update_agent_card refused: short name",
+                    operation="update_agent_card",
+                    external_message="Agent card name must be at least 2 characters.",
+                )
+            user.agent_name = cleaned_name
+        if description is not None:
+            cleaned_desc = description.strip()
+            if len(cleaned_desc) < 4:
+                raise ValidationError(
+                    "update_agent_card refused: short description",
+                    operation="update_agent_card",
+                    external_message="Agent card description must be at least 4 characters.",
+                )
+            user.agent_description = cleaned_desc
+        if card_url is not None:
+            user.agent_card_url = card_url.strip() or None
+        await db.flush()
+        return user
+
     async def get_public_profile(
         self, db: AsyncSession, username: str
     ) -> PublicProfileOut:

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....core.container import Container
 from ....core.errors import NotConfiguredError
 from ....schemas.agent import (
+    AgentCardUpdate,
     AgentConversationOut,
     AgentRunOut,
     AgentRunRequest,
@@ -139,8 +140,9 @@ async def card(
     from ....services.concordium.registry_service import build_agent_card
 
     card_payload = build_agent_card(
-        name=f"{current_user.display_name} agent",
-        description="Books local services, messages providers and reports on jobs.",
+        name=getattr(current_user, "agent_name", None) or f"{current_user.display_name} agent",
+        description=getattr(current_user, "agent_description", None)
+        or "Books local services, messages providers and reports on jobs.",
         account_address=current_user.agent_account_address,
         owner_account=current_user.concordium_account_address,
         tool_names=agent_capabilities(),
@@ -173,6 +175,33 @@ async def card(
     }
 
 
+@router.patch("/card")
+async def update_card(
+    payload: AgentCardUpdate,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> dict[str, object]:
+    """Update editable agent card metadata owned by the caller."""
+    updated = await container.users.update_agent_card_metadata(
+        db,
+        current_user,
+        name=payload.name,
+        description=payload.description,
+        card_url=payload.card_url,
+    )
+    await container.concordium.audit.record(
+        db,
+        action="update_agent_card",
+        subject_type="user",
+        subject_id=str(current_user.id),
+        outcome="success",
+        actor_id=current_user.id,
+        detail={"agent_name": updated.agent_name or ""},
+    )
+    return await card(db=db, container=container, current_user=updated)
+
+
 @router.post("/register")
 async def register_agent(
     db: AsyncSession = Depends(get_db),
@@ -194,8 +223,9 @@ async def register_agent(
             "the agent identity (no agent account address)", operation="register_agent"
         )
     card = build_agent_card(
-        name=f"{current_user.display_name} agent",
-        description="Books local services, messages providers and reports on jobs.",
+        name=getattr(current_user, "agent_name", None) or f"{current_user.display_name} agent",
+        description=getattr(current_user, "agent_description", None)
+        or "Books local services, messages providers and reports on jobs.",
         account_address=current_user.agent_account_address,
         owner_account=current_user.concordium_account_address,
         tool_names=agent_capabilities(),

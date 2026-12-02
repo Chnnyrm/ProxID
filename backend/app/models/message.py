@@ -7,8 +7,9 @@ at it, which is why authorisation is one join rather than a room membership tabl
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
-from sqlalchemy import ForeignKey, Index, String, Text
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,6 +34,7 @@ class JobMessage(Base, UuidPrimaryKeyMixin, TimestampMixin, DemoMarkMixin):
     )
     author_kind: Mapped[str] = mapped_column(String(16), nullable=False, default="client")
     body: Mapped[str] = mapped_column(Text, nullable=False)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
         Index("ix_job_messages_job_created", "job_id", "created_at"),

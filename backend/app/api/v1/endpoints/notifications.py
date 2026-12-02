@@ -72,6 +72,32 @@ async def mark_read(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/mark-all-read")
+async def mark_all_read(
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> dict[str, int]:
+    """Mark all unread notifications for the caller as read."""
+    updated = await notification_service.mark_all_notifications_read(db, current_user.id)
+    return {"updated": updated}
+
+
+@router.delete("/{notification_id}")
+async def delete_notification(
+    notification_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> dict[str, str]:
+    """Delete a notification belonging to the caller."""
+    deleted = await notification_service.delete_notification(db, notification_id, current_user.id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Notification not found",
+        )
+    return {"deleted_id": str(notification_id)}
+
+
 @router.post("/test", status_code=status.HTTP_201_CREATED)
 async def trigger_test_notification(
     payload: TestNotificationIn,

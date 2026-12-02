@@ -67,6 +67,8 @@ def to_service_out(
         image_url=cover,
         image_urls=urls,
         is_active=listing.is_active,
+        is_deleted=getattr(listing, "deleted_at", None) is not None,
+        deleted_at=getattr(listing, "deleted_at", None),
         distance_km=round(distance_metres / 1000.0, 2) if distance_metres is not None else None,
         provider_display_name=provider.display_name if provider else None,
         provider_avatar_url=provider.avatar_url if provider else None,
@@ -260,6 +262,30 @@ class ServiceListingService:
         updated = await service_crud.set_active(db, listing, is_active)
         return to_service_out(updated, provider=actor)
 
+    async def soft_delete_listing(
+        self, db: AsyncSession, actor: User, listing_id: uuid.UUID
+    ) -> ServiceOut:
+        """Soft-delete a listing the caller owns so past receipts continue to resolve."""
+        listing = await self._owned_listing(db, actor, listing_id, operation="delete_listing")
+        deleted_row = await service_crud.soft_delete(db, listing)
+        category_name = None
+        if deleted_row.category_id is not None:
+            names = await category_crud.names_by_ids(db, [deleted_row.category_id])
+            category_name = names.get(deleted_row.category_id)
+        return to_service_out(deleted_row, provider=actor, category_name=category_name)
+
+    async def restore_listing(
+        self, db: AsyncSession, actor: User, listing_id: uuid.UUID
+    ) -> ServiceOut:
+        """Restore a soft-deleted listing owned by the caller."""
+        listing = await self._owned_listing(db, actor, listing_id, operation="restore_listing")
+        restored = await service_crud.restore(db, listing)
+        category_name = None
+        if restored.category_id is not None:
+            names = await category_crud.names_by_ids(db, [restored.category_id])
+            category_name = names.get(restored.category_id)
+        return to_service_out(restored, provider=actor, category_name=category_name)
+
     async def list_nearby(
         self,
         db: AsyncSession,
@@ -326,8 +352,10 @@ class ServiceListingService:
     async def list_mine(
         self, db: AsyncSession, actor: User, *, limit: int, offset: int
     ) -> list[ServiceOut]:
-        """The provider's own active listings, newest first."""
-        listings = await service_crud.list_by_provider(db, actor.id, limit=limit, offset=offset)
+        """The provider's own non-deleted listings (active and paused), newest first."""
+        listings = await service_crud.list_by_provider(
+            db, actor.id, include_inactive=True, limit=limit, offset=offset
+        )
         category_names = await category_crud.names_by_ids(
             db, [listing.category_id for listing in listings if listing.category_id is not None]
         )

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....core.container import Container
 from ....schemas.application import ApplicationCreate, ApplicationOut
-from ....schemas.job import JobCreate, JobOut, JobRoomOut, JobStatusUpdate
+from ....schemas.job import JobCreate, JobOut, JobRoomOut, JobStatusUpdate, JobUpdate
 from ...deps import CurrentUser, get_container, get_current_user, get_db, get_optional_user
 
 router = APIRouter()
@@ -104,6 +104,16 @@ async def my_applied_job_ids(
     return await container.jobs.get_applied_job_ids(db, current_user)
 
 
+@router.get("/applications/mine", response_model=list[ApplicationOut])
+async def my_applications(
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> list[ApplicationOut]:
+    """All applications submitted by the caller."""
+    return await container.jobs.list_my_applications(db, current_user)
+
+
 @router.get("", response_model=list[JobOut])
 async def browse(
     limit: int = Query(default=20, ge=1, le=100),
@@ -185,3 +195,59 @@ async def change_status(
         to_status=payload.status,
         provider_id=payload.provider_id,
     )
+
+
+@router.patch("/{job_id}", response_model=JobOut)
+async def update_job(
+    job_id: uuid.UUID,
+    payload: JobUpdate,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> JobOut:
+    """Update title, description, price, category, or images on an owned job."""
+    return await container.jobs.update_job(db, current_user, job_id, payload)
+
+
+@router.post("/{job_id}/close", response_model=JobOut)
+async def close_job(
+    job_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> JobOut:
+    """Close an open or active job owned by the caller."""
+    return await container.jobs.close_job(db, current_user, job_id)
+
+
+@router.delete("/{job_id}")
+async def delete_job(
+    job_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> dict[str, str]:
+    """Delete an unsettled job owned by the caller."""
+    return await container.jobs.delete_job(db, current_user, job_id)
+
+
+@router.get("/{job_id}/applications", response_model=list[ApplicationOut])
+async def list_job_applications(
+    job_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> list[ApplicationOut]:
+    """Applications visible to the job owner or the applicant."""
+    return await container.jobs.list_job_applications(db, current_user, job_id)
+
+
+@router.post("/{job_id}/withdraw", response_model=ApplicationOut)
+async def withdraw_application(
+    job_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> ApplicationOut:
+    """Withdraw the caller's pending application from this job."""
+    return await container.jobs.withdraw_application(db, current_user, job_id)

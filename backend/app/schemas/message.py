@@ -20,6 +20,12 @@ class MessageCreate(TrimmedText):
     body: str = Field(min_length=1, max_length=4000)
 
 
+class MessageUpdate(TrimmedText):
+    """Edit own message within the edit window."""
+
+    body: str = Field(min_length=1, max_length=4000)
+
+
 class MessageOut(OutputModel):
     """One message in a room."""
 
@@ -30,4 +36,5 @@ class MessageOut(OutputModel):
     body: str
     sender_display_name: str | None = None
     is_demo: bool = False
+    edited_at: datetime | None = None
     created_at: datetime

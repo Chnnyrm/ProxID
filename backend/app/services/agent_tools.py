@@ -29,10 +29,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.errors import ApplicationError
 from ..core.logging import get_logger
 from ..crud import agent_log as agent_log_crud
+from ..crud import category as category_crud
+from ..crud import job as job_crud
+from ..crud import message as message_crud
+from ..crud import service as service_crud
 from ..crud import x402_receipt as receipt_crud
 from ..models.job import Job
 from ..models.user import User
-from ..schemas.job import JobCreate
+from ..schemas.category import CategoryUpdate
+from ..schemas.job import JobCreate, JobUpdate
 from ..schemas.service import ServiceCreate, ServiceUpdate
 from .job_service import JobService
 from .message_service import MessageService
@@ -448,15 +453,17 @@ async def _tool_update_service_listing(
         except (TypeError, ValueError):
             pass
 
-    images = args.get("image_urls") or args.get("images") or []
-    image_url = images[0] if images else args.get("image_url")
+    images = args.get("image_urls") or args.get("images")
+    image_url = images[0] if isinstance(images, list) and images else args.get("image_url")
 
     payload = ServiceUpdate(
         title=args.get("title"),
         description=args.get("description"),
         price=float(args["price"]) if args.get("price") is not None else None,
+        radius_km=float(args["radius_km"]) if args.get("radius_km") is not None else None,
         category_id=category_id,
         image_url=image_url,
+        image_urls=images if isinstance(images, list) else None,
         is_active=args.get("is_active"),
     )
     try:
@@ -516,6 +523,294 @@ async def _tool_create_category(
             }
     except Exception as exc:
         return _error(f"Failed to create category: {exc}")
+
+
+async def _tool_update_job(
+    context: ToolContext, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Client side: update fields on an owned open or editable job."""
+    raw_id = args.get("job_id")
+    if not raw_id:
+        return _error("job_id is required.")
+    try:
+        job_id = uuid.UUID(str(raw_id))
+    except (TypeError, ValueError):
+        return _error("job_id is not a valid UUID.")
+
+    category_id = None
+    if args.get("category_id"):
+        try:
+            category_id = uuid.UUID(str(args["category_id"]))
+        except (TypeError, ValueError):
+            pass
+
+    images = args.get("image_urls") or args.get("images")
+    image_url = images[0] if isinstance(images, list) and images else args.get("image_url")
+
+    payload = JobUpdate(
+        title=args.get("title"),
+        description=args.get("description"),
+        price=float(args["price"]) if args.get("price") is not None else None,
+        category_id=category_id,
+        image_url=image_url,
+        image_urls=images if isinstance(images, list) else None,
+    )
+    job = await context.jobs.update_job(context.db, context.user, job_id, payload)
+    return {
+        "ok": True,
+        "job": _job_card(job),
+        "note": f"Updated job '{job.title}'.",
+    }
+
+
+async def _tool_close_job(
+    context: ToolContext, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Client side: close an open or active job posting."""
+    raw_id = args.get("job_id")
+    if not raw_id:
+        return _error("job_id is required.")
+    try:
+        job_id = uuid.UUID(str(raw_id))
+    except (TypeError, ValueError):
+        return _error("job_id is not a valid UUID.")
+
+    job = await context.jobs.close_job(context.db, context.user, job_id)
+    return {
+        "ok": True,
+        "job": _job_card(job),
+        "note": f"Closed job '{job.title}'.",
+    }
+
+
+async def _tool_delete_job(
+    context: ToolContext, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Client side: delete one owned job or all open jobs owned by caller after confirmation."""
+    confirmed = bool(args.get("confirmed", False))
+    scope = str(args.get("scope") or "").strip().lower()
+    raw_id = args.get("job_id")
+
+    targets: list[Job] = []
+    if scope == "open" or (not raw_id and args.get("all_open")):
+        targets = await job_crud.list_open_by_client(context.db, context.user.id)
+    elif raw_id:
+        try:
+            job_id = uuid.UUID(str(raw_id))
+        except (TypeError, ValueError):
+            return _error("job_id is not a valid UUID.")
+        row = await job_crud.get_by_id(context.db, job_id)
+        if row is None:
+            return _error("We could not find that job.")
+        if row.client_id != context.user.id:
+            return _error("You can only delete jobs you posted yourself.")
+        targets = [row]
+    else:
+        return _error("Provide job_id or scope='open'.")
+
+    if not targets:
+        return {
+            "ok": True,
+            "deleted_count": 0,
+            "deleted_jobs": [],
+            "note": "You have no open job postings to remove.",
+        }
+
+    target_summaries = [{"id": str(j.id), "title": j.title, "status": j.status} for j in targets]
+    if not confirmed:
+        names_preview = ", ".join(f'"{j.title}"' for j in targets[:5])
+        suffix = f" and {len(targets) - 5} more" if len(targets) > 5 else ""
+        return {
+            "ok": True,
+            "requires_confirmation": True,
+            "targets": target_summaries,
+            "note": (
+                f"About to permanently delete {len(targets)} job posting(s): "
+                f"{names_preview}{suffix}. Ask the user to confirm before deleting."
+            ),
+        }
+
+    deleted: list[dict[str, str]] = []
+    for target_job in targets:
+        outcome = await context.jobs.delete_job(context.db, context.user, target_job.id)
+        deleted.append(outcome)
+    return {
+        "ok": True,
+        "deleted_count": len(deleted),
+        "deleted_jobs": deleted,
+        "note": f"Permanently deleted {len(deleted)} job posting(s).",
+    }
+
+
+async def _tool_delete_service_listing(
+    context: ToolContext, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Provider side: soft-delete a service listing after explicit confirmation."""
+    raw_id = args.get("service_id")
+    if not raw_id:
+        return _error("service_id is required.")
+    try:
+        service_id = uuid.UUID(str(raw_id))
+    except (TypeError, ValueError):
+        return _error("service_id is not a valid UUID.")
+
+    listing = await service_crud.get_by_id(context.db, service_id)
+    if listing is None:
+        return _error("We could not find that listing.")
+    if listing.provider_id != context.user.id:
+        return _error("That listing belongs to someone else, so you cannot remove it.")
+
+    confirmed = bool(args.get("confirmed", False))
+    if not confirmed:
+        return {
+            "ok": True,
+            "requires_confirmation": True,
+            "target": {"id": str(listing.id), "title": listing.title},
+            "note": (
+                f"About to soft-delete listing \"{listing.title}\" "
+                "(past receipts will still resolve). Confirm before removing."
+            ),
+        }
+
+    removed = await context.listings.soft_delete_listing(context.db, context.user, service_id)
+    return {
+        "ok": True,
+        "service": _service_card(removed),
+        "is_deleted": True,
+        "note": f"Soft-deleted listing '{removed.title}'. Past receipts still resolve.",
+    }
+
+
+async def _tool_withdraw_application(
+    context: ToolContext, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Provider side: withdraw a pending application from a job."""
+    raw_id = args.get("job_id")
+    if not raw_id:
+        return _error("job_id is required.")
+    try:
+        job_id = uuid.UUID(str(raw_id))
+    except (TypeError, ValueError):
+        return _error("job_id is not a valid UUID.")
+
+    confirmed = bool(args.get("confirmed", False))
+    if not confirmed:
+        job = await job_crud.get_by_id(context.db, job_id)
+        title = job.title if job else str(job_id)
+        return {
+            "ok": True,
+            "requires_confirmation": True,
+            "target": {"job_id": str(job_id), "title": title},
+            "note": f"About to withdraw your application from \"{title}\". Confirm before withdrawing.",
+        }
+
+    app_out = await context.jobs.withdraw_application(context.db, context.user, job_id)
+    return {
+        "ok": True,
+        "application": {"id": str(app_out.id), "job_id": str(app_out.job_id), "status": app_out.status},
+        "note": "Application withdrawn.",
+    }
+
+
+async def _tool_delete_message(
+    context: ToolContext, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Delete a message authored by the caller in a job room."""
+    raw_id = args.get("message_id")
+    if not raw_id:
+        return _error("message_id is required.")
+    try:
+        message_id = uuid.UUID(str(raw_id))
+    except (TypeError, ValueError):
+        return _error("message_id is not a valid UUID.")
+
+    msg = await message_crud.get_by_id(context.db, message_id)
+    if msg is None:
+        return _error("We could not find that message.")
+    if msg.sender_id != context.user.id or msg.author_kind not in {"client", "provider"}:
+        return _error("You can only delete your own messages.")
+
+    confirmed = bool(args.get("confirmed", False))
+    if not confirmed:
+        return {
+            "ok": True,
+            "requires_confirmation": True,
+            "target": {"id": str(msg.id), "preview": _trim(msg.body, 80)},
+            "note": f"About to permanently delete message \"{_trim(msg.body, 60)}\". Confirm before deleting.",
+        }
+
+    result = await context.messages.delete_message(context.db, context.user, message_id)
+    return {
+        "ok": True,
+        "deleted_id": result["deleted_id"],
+        "job_id": result["job_id"],
+        "note": "Message deleted from job room.",
+    }
+
+
+async def _tool_rename_category(
+    context: ToolContext, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Rename a marketplace category created by the caller."""
+    new_name = str(args.get("new_name") or args.get("name") or "").strip()
+    if not new_name:
+        return _error("new_name is required.")
+    category = None
+    if args.get("category_id"):
+        try:
+            category = await category_crud.get_by_id(context.db, uuid.UUID(str(args["category_id"])))
+        except (TypeError, ValueError):
+            return _error("category_id is not a valid UUID.")
+    elif args.get("current_name"):
+        category = await category_crud.get_by_name(context.db, str(args["current_name"]))
+    if category is None:
+        return _error("We could not find that category.")
+    if not context.categories:
+        return _error("Category service is unavailable.")
+    updated = await context.categories.rename_category(
+        context.db, context.user, category.id, CategoryUpdate(name=new_name)
+    )
+    return {
+        "ok": True,
+        "category": {"id": str(updated.id), "name": updated.name, "slug": updated.slug},
+        "note": f"Renamed category to '{updated.name}'.",
+    }
+
+
+async def _tool_delete_category(
+    context: ToolContext, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Delete an unused category created by the caller after confirmation."""
+    category = None
+    if args.get("category_id"):
+        try:
+            category = await category_crud.get_by_id(context.db, uuid.UUID(str(args["category_id"])))
+        except (TypeError, ValueError):
+            return _error("category_id is not a valid UUID.")
+    elif args.get("name"):
+        category = await category_crud.get_by_name(context.db, str(args["name"]))
+    if category is None:
+        return _error("We could not find that category.")
+    if category.created_by_id != context.user.id:
+        return _error("Only the person who created this category can delete it.")
+
+    confirmed = bool(args.get("confirmed", False))
+    if not confirmed:
+        return {
+            "ok": True,
+            "requires_confirmation": True,
+            "target": {"id": str(category.id), "name": category.name},
+            "note": f"About to permanently delete unused category \"{category.name}\". Confirm before removing.",
+        }
+    if not context.categories:
+        return _error("Category service is unavailable.")
+    outcome = await context.categories.delete_category(context.db, context.user, category.id)
+    return {
+        "ok": True,
+        "deleted_id": outcome["deleted_id"],
+        "name": outcome["name"],
+        "note": f"Deleted unused category '{outcome['name']}'.",
+    }
 
 
 async def _tool_hire_provider(
@@ -1118,7 +1413,7 @@ _TOOL_TABLE: dict[str, dict[str, Any]] = {
         "read_only": False,
     },
     "update_service_listing": {
-        "description": "Provider side: update an existing service listing (title, description, price, category, images).",
+        "description": "Provider side: update an existing service listing (title, description, price, radius_km, category, images, is_active).",
         "parameters": {
             "type": "object",
             "properties": {
@@ -1126,13 +1421,124 @@ _TOOL_TABLE: dict[str, dict[str, Any]] = {
                 "title": {"type": "string", "description": "New title."},
                 "description": {"type": "string", "description": "New description."},
                 "price": {"type": "number", "description": "New price in NGN."},
+                "radius_km": {"type": "number", "description": "New coverage radius in km."},
                 "category_id": {"type": "string", "description": "New category UUID."},
                 "image_urls": {"type": "array", "items": {"type": "string"}, "description": "Updated image URLs."},
-                "is_active": {"type": "boolean", "description": "Whether the listing is active."},
+                "is_active": {"type": "boolean", "description": "Whether the listing is active (false pauses it)."},
             },
             "required": ["service_id"],
         },
         "handler": _tool_update_service_listing,
+        "read_only": False,
+    },
+    "delete_service_listing": {
+        "description": "Provider side: soft-delete an owned service listing so past receipts still resolve. Must pass confirmed=true only after stating what will be deleted.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "service_id": {"type": "string", "description": "UUID of the listing to soft-delete."},
+                "confirmed": {"type": "boolean", "description": "Set to true only after explicit user confirmation."},
+            },
+            "required": ["service_id"],
+        },
+        "handler": _tool_delete_service_listing,
+        "read_only": False,
+    },
+    "update_job": {
+        "description": "Client side: update fields on an owned job posting (title, description, price, category_id, image_urls).",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "job_id": {"type": "string", "description": "UUID of the job to update."},
+                "title": {"type": "string"},
+                "description": {"type": "string"},
+                "price": {"type": "number"},
+                "category_id": {"type": "string"},
+                "image_urls": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["job_id"],
+        },
+        "handler": _tool_update_job,
+        "read_only": False,
+    },
+    "close_job": {
+        "description": "Client side: close an owned open or active job posting (marks cancelled).",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "job_id": {"type": "string", "description": "UUID of the job to close."},
+            },
+            "required": ["job_id"],
+        },
+        "handler": _tool_close_job,
+        "read_only": False,
+    },
+    "delete_job": {
+        "description": "Client side: permanently delete an owned unsettled job (or all open jobs with scope='open'). Must pass confirmed=true only after stating exact job title(s) to remove.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "job_id": {"type": "string", "description": "UUID of a single job to delete."},
+                "scope": {"type": "string", "enum": ["open"], "description": "Pass 'open' to target all open jobs owned by the user."},
+                "confirmed": {"type": "boolean", "description": "Set to true only after explicit user confirmation."},
+            },
+            "required": [],
+        },
+        "handler": _tool_delete_job,
+        "read_only": False,
+    },
+    "withdraw_application": {
+        "description": "Provider side: withdraw your pending application from an open job after confirmation.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "job_id": {"type": "string", "description": "UUID of the job whose application to withdraw."},
+                "confirmed": {"type": "boolean", "description": "Set to true only after user confirmation."},
+            },
+            "required": ["job_id"],
+        },
+        "handler": _tool_withdraw_application,
+        "read_only": False,
+    },
+    "delete_message": {
+        "description": "Delete a message you authored in a job room after confirmation.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "message_id": {"type": "string", "description": "UUID of the message to delete."},
+                "confirmed": {"type": "boolean", "description": "Set to true only after user confirmation."},
+            },
+            "required": ["message_id"],
+        },
+        "handler": _tool_delete_message,
+        "read_only": False,
+    },
+    "rename_category": {
+        "description": "Rename a marketplace category created by the current user.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "category_id": {"type": "string", "description": "UUID of the category."},
+                "current_name": {"type": "string", "description": "Existing category name if id is omitted."},
+                "new_name": {"type": "string", "description": "Replacement category name."},
+            },
+            "required": ["new_name"],
+        },
+        "handler": _tool_rename_category,
+        "read_only": False,
+    },
+    "delete_category": {
+        "description": "Delete an unused category created by the current user after confirmation.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "category_id": {"type": "string", "description": "UUID of the category."},
+                "name": {"type": "string", "description": "Category name if id is omitted."},
+                "confirmed": {"type": "boolean", "description": "Set to true only after user confirmation."},
+            },
+            "required": [],
+        },
+        "handler": _tool_delete_category,
         "read_only": False,
     },
     "create_category": {
@@ -1359,6 +1765,27 @@ def summarise_step(name: str, result: dict[str, Any]) -> str:
         return f"applied to job {result.get('job_id', '')[:8]}"
     if name == "update_service_listing":
         return "updated service listing"
+    if name == "delete_service_listing":
+        return "requested confirmation for listing removal" if result.get("requires_confirmation") else "soft-deleted service listing"
+    if name == "update_job":
+        job = result.get("job") or {}
+        return f"updated \"{job.get('title', 'job')}\""
+    if name == "close_job":
+        job = result.get("job") or {}
+        return f"closed \"{job.get('title', 'job')}\""
+    if name == "delete_job":
+        if result.get("requires_confirmation"):
+            return f"requested confirmation for {len(result.get('targets') or [])} job(s)"
+        return f"deleted {result.get('deleted_count', 0)} job(s)"
+    if name == "withdraw_application":
+        return "requested confirmation to withdraw application" if result.get("requires_confirmation") else "withdrew application"
+    if name == "delete_message":
+        return "requested confirmation to delete message" if result.get("requires_confirmation") else "deleted job room message"
+    if name == "rename_category":
+        cat = result.get("category") or {}
+        return f"renamed category to '{cat.get('name', '')}'"
+    if name == "delete_category":
+        return "requested confirmation to delete category" if result.get("requires_confirmation") else f"deleted category '{result.get('name', '')}'"
     if name == "create_category":
         cat = result.get("category") or {}
         return f"created category '{cat.get('name', '')}'"
