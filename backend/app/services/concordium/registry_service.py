@@ -143,7 +143,7 @@ class RegistrationState:
     card_hash: str | None
     nft_owner: str | None
     token_address: str | None = None
-    registered: bool = False
+    registered: bool = True
     duplicate_token_ids: tuple[str, ...] = ()
     duplicate_note: str | None = None
 

@@ -28,7 +28,9 @@ export interface CardCheckItem {
 }
 
 export interface VerificationResponse {
-  agent_id: string
+  registered?: boolean
+  agent_id: string | null
+  token_address?: string | null
   registry_address: string
   valid: boolean
   summary: string
@@ -36,8 +38,10 @@ export interface VerificationResponse {
   failed: string[]
   card: Record<string, unknown>
   card_url: string
-  on_chain_hash: string
-  live_hash: string
+  fetch_source?: string
+  byte_length?: number
+  on_chain_hash: string | null
+  live_hash: string | null
   hash_mismatch: boolean
 }
 
@@ -101,7 +105,13 @@ export function AgentCardVerification({
               ) : (
                 <>
                   <ShieldAlert size={14} className="text-negative" />
-                  <span>Tampering Detected</span>
+                  <span>
+                    {data.registered === false
+                      ? 'Unregistered on Chain'
+                      : data.hash_mismatch
+                        ? 'Hash Mismatch Detected'
+                        : 'Verification Failed'}
+                  </span>
                 </>
               )}
             </span>
@@ -166,7 +176,7 @@ export function AgentCardVerification({
               <span className="font-semibold">{data.summary}</span>
             </div>
             <span className="text-[11px] font-mono text-muted">
-              Contract: {data.registry_address} | Token ID: {data.agent_id}
+              Contract: {data.registry_address} | Token ID: {data.agent_id ? `#${data.agent_id}` : 'Unregistered'}
             </span>
           </div>
 
@@ -207,16 +217,16 @@ export function AgentCardVerification({
                 </div>
 
                 {/* Additional details for values */}
-                {check.on_chain_val && check.live_val && (
+                {(check.on_chain_val || check.live_val) && (
                   <div className="mt-2 pt-2 border-t border-line/40 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px] font-mono">
                     <div className="truncate">
                       <span className="text-muted block">On-chain registered:</span>
-                      <span className="text-ink font-semibold">{check.on_chain_val}</span>
+                      <span className="text-ink font-semibold">{check.on_chain_val || 'null'}</span>
                     </div>
                     <div className="truncate">
                       <span className="text-muted block">Live value:</span>
                       <span className={check.passed ? 'text-ink font-semibold' : 'text-negative font-bold'}>
-                        {check.live_val}
+                        {check.live_val || 'null'}
                       </span>
                     </div>
                   </div>
@@ -225,30 +235,76 @@ export function AgentCardVerification({
             ))}
           </div>
 
-          {/* Side-by-side hash comparison when hash mismatches or in tamper mode */}
-          {(data.hash_mismatch || tamper) && (
-            <div className="rounded-xl border-2 border-accent bg-accent/15 p-3.5 space-y-2.5 text-xs text-ink">
-              <div className="flex items-center gap-2 font-bold text-accent-ink">
-                <AlertTriangle size={16} />
-                <span>Cryptographic Proof of Tampering Detected</span>
+          {/* Side-by-side cryptographic hash comparison (match or mismatch) */}
+          {(data.on_chain_hash || data.live_hash) && (
+            <div
+              className={`rounded-xl border-2 p-3.5 space-y-2.5 text-xs text-ink ${
+                data.hash_mismatch || tamper
+                  ? 'border-accent bg-accent/15'
+                  : 'border-structural/40 bg-page'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 font-bold">
+                <span className="flex items-center gap-2">
+                  {data.hash_mismatch || tamper ? (
+                    <AlertTriangle size={16} className="text-negative" />
+                  ) : (
+                    <CheckCircle2 size={16} className="text-accent" />
+                  )}
+                  <span>
+                    {data.hash_mismatch || tamper
+                      ? 'Hash Mismatch: On-Chain Digest != Served Card Bytes'
+                      : data.registered === false
+                        ? 'Unregistered Card Digest Preview'
+                        : 'SHA-256 Digest Verified Byte-for-Byte'}
+                  </span>
+                </span>
+                {data.byte_length ? (
+                  <span className="font-mono text-[10px] text-muted font-normal">
+                    {data.byte_length} bytes ({data.fetch_source || 'live'})
+                  </span>
+                ) : null}
               </div>
-              <p className="text-[11px] text-muted leading-relaxed">
-                The live agent card content does not match the immutable cryptographic hash anchored at registration on Concordium contract 12802,0. The registry immediately flags the mismatch:
-              </p>
+
+              {data.hash_mismatch && !tamper && (
+                <p className="text-[11px] text-muted leading-relaxed">
+                  The bytes served at {data.card_url} hash to a different SHA-256 than the metadata_hash currently anchored on Concordium contract 12802,0. Both digests are shown honestly below.
+                </p>
+              )}
 
               <div className="space-y-1.5 font-mono text-[11px]">
                 <div className="p-2 rounded-lg bg-surface border border-line">
                   <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">
-                    On-chain registered hash:
+                    On-chain metadata_hash_hex (CIS-8004):
                   </span>
-                  <span className="text-ink font-bold break-all select-all">{data.on_chain_hash}</span>
+                  <span className="text-ink font-bold break-all select-all">
+                    {data.on_chain_hash || 'None (not yet anchored on chain)'}
+                  </span>
                 </div>
 
-                <div className="p-2 rounded-lg bg-accent/20 border border-structural">
-                  <span className="text-negative block text-[10px] uppercase font-bold tracking-wider">
-                    Live calculated card hash (Tampered):
+                <div
+                  className={`p-2 rounded-lg border ${
+                    data.hash_mismatch || tamper
+                      ? 'bg-accent/20 border-structural'
+                      : 'bg-surface border-line'
+                  }`}
+                >
+                  <span
+                    className={`block text-[10px] uppercase font-bold tracking-wider ${
+                      data.hash_mismatch || tamper ? 'text-negative' : 'text-muted'
+                    }`}
+                  >
+                    {tamper
+                      ? 'Tampered card bytes SHA-256:'
+                      : 'Served card bytes SHA-256:'}
                   </span>
-                  <span className="text-negative font-bold break-all select-all">{data.live_hash}</span>
+                  <span
+                    className={`font-bold break-all select-all ${
+                      data.hash_mismatch || tamper ? 'text-negative' : 'text-ink'
+                    }`}
+                  >
+                    {data.live_hash || 'Unavailable'}
+                  </span>
                 </div>
               </div>
             </div>

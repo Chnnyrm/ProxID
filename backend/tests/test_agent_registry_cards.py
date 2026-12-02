@@ -162,3 +162,48 @@ async def test_five_point_verification_uses_raw_bytes_hash_and_exposes_mismatch(
     assert hash_check.on_chain_val == state_mismatch.card_hash
     assert hash_check.live_val == raw_bytes_hash(p_bytes)
     assert hash_check.on_chain_val != hash_check.live_val
+
+
+@pytest.mark.asyncio
+async def test_verify_card_endpoint_reports_proxidai_mismatch_truthfully() -> None:
+    from app.api.v1.endpoints.agent import verify_card
+
+    settings = Settings(
+        APP_ENV="test",
+        SECRET_KEY="test-only-secret-key-that-is-long-enough-32",
+        CONCORDIUM_AGENT_REGISTRY_ADDRESS="12802,0",
+    )
+    service = RegistryService(settings, MagicMock())
+    p_bytes, p_card = service._read_local_card("frontend/public/agent-card.json")
+    assert p_bytes is not None and p_card is not None
+
+    state_mismatch = RegistrationState(
+        agent_id="1421",
+        token_address="JyP9WYkLHrvgpW1rXAAG9",
+        registry_address=OFFICIAL_TESTNET_REGISTRY,
+        status="Active",
+        card_url=AGENT_PROFILES["proxidai"]["card_url"],
+        card_hash="abe25d51e8d746f77b4dca75ad06b7bd4822376bccb74249cb6516076b89a9ba",
+        nft_owner="3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW",
+        registered=True,
+    )
+
+    container = MagicMock()
+    container.concordium.registry = service
+
+    with (
+        patch.object(service, "get_registration_state", AsyncMock(return_value=state_mismatch)),
+        patch.object(
+            service,
+            "get_agent_card_with_bytes",
+            AsyncMock(return_value=(p_card, p_bytes, state_mismatch.card_url, "live_url")),
+        ),
+    ):
+        res = await verify_card(agent_key="proxidai", tamper=False, container=container)
+
+    assert res["agent_id"] == "1421"
+    assert res["valid"] is False
+    assert res["hash_mismatch"] is True
+    assert res["on_chain_hash"] == state_mismatch.card_hash
+    assert res["live_hash"] == raw_bytes_hash(p_bytes)
+    assert "card_hash_matches" in res["failed"]
