@@ -45,6 +45,14 @@ export const providerService = {
   createCategory: (name: string, description?: string) =>
     api.post<Category>('/categories', { name, description }),
 
+  /** Rename a category owned by the caller. */
+  renameCategory: (categoryId: string, name: string, description?: string) =>
+    api.patch<Category>(`/categories/${categoryId}`, { name, description }),
+
+  /** Delete an unused category created by the caller. */
+  deleteCategory: (categoryId: string) =>
+    api.delete<{ deleted_id: string; name: string }>(`/categories/${categoryId}`),
+
   /** One listing. */
   listing: (id: string) => api.get<ServiceListing>(`/services/${id}`),
 
@@ -66,4 +74,35 @@ export const providerService = {
     image_url?: string | null
     image_urls?: string[]
   }) => api.post<ServiceListing>('/services', data),
+
+  /** Update an owned service listing. */
+  updateListing: (
+    serviceId: string,
+    data: {
+      category_id?: string | null
+      title?: string
+      description?: string | null
+      price?: number | null
+      radius_km?: number
+      image_url?: string | null
+      image_urls?: string[]
+      is_active?: boolean
+    }
+  ) => api.patch<ServiceListing>(`/services/${serviceId}`, data),
+
+  /** Pause an owned service listing. */
+  pauseListing: (serviceId: string) =>
+    api.post<ServiceListing>(`/services/${serviceId}/pause`),
+
+  /** Resume a paused service listing. */
+  resumeListing: (serviceId: string) =>
+    api.post<ServiceListing>(`/services/${serviceId}/resume`),
+
+  /** Soft-delete an owned service listing so past receipts resolve. */
+  deleteListing: (serviceId: string) =>
+    api.delete<ServiceListing>(`/services/${serviceId}`),
+
+  /** Restore a soft-deleted listing for Undo support. */
+  restoreListing: (serviceId: string) =>
+    api.post<ServiceListing>(`/services/${serviceId}/restore`),
 }

@@ -4,10 +4,12 @@
  */
 
 import { useState } from 'react'
-import { AlertCircle, Bell, Check, ExternalLink, Send, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { AlertCircle, Bell, Check, ExternalLink, Sparkles, Trash2, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 import {
+  useDeleteNotification,
+  useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotifications,
   usePushStatus,
@@ -24,6 +26,8 @@ export function NotificationBell() {
   const notifications = useNotifications()
   const pushStatus = usePushStatus()
   const markRead = useMarkNotificationRead()
+  const markAllRead = useMarkAllNotificationsRead()
+  const deleteNotif = useDeleteNotification()
   const triggerTest = useTriggerTestNotification()
   const applyJob = useApplyJob()
 
@@ -141,15 +145,28 @@ export function NotificationBell() {
           {/* Test Action Trigger */}
           <div className="flex items-center justify-between pt-1">
             <span className="text-[10px] font-mono text-muted">AGENT COMPOSE</span>
-            <button
-              type="button"
-              onClick={handleTestNotification}
-              disabled={triggerTest.isPending}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-0.5 text-[10px] font-mono text-ink hover:bg-sunken transition-colors"
-            >
-              <Sparkles size={11} className="text-accent" />
-              <span>{triggerTest.isPending ? 'Sending...' : 'Send Test Notification'}</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void markAllRead.mutateAsync()}
+                  disabled={markAllRead.isPending}
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-0.5 text-[10px] font-mono text-ink hover:bg-sunken transition-colors"
+                >
+                  <Check size={10} />
+                  <span>Mark all read</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleTestNotification}
+                disabled={triggerTest.isPending}
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-0.5 text-[10px] font-mono text-ink hover:bg-sunken transition-colors"
+              >
+                <Sparkles size={11} className="text-accent" />
+                <span>{triggerTest.isPending ? 'Sending...' : 'Send Test Notification'}</span>
+              </button>
+            </div>
           </div>
 
           {/* Notifications List */}
@@ -206,15 +223,28 @@ export function NotificationBell() {
 
                   <div className="flex items-center justify-between text-[9px] font-mono text-muted pt-1 border-t border-line/40">
                     <span>{new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                    {!item.is_read && (
+                    <div className="flex items-center gap-2">
+                      {!item.is_read && (
+                        <button
+                          type="button"
+                          onClick={() => markRead.mutate(item.id)}
+                          className="text-ink hover:underline font-semibold"
+                        >
+                          Mark as read
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => markRead.mutate(item.id)}
-                        className="text-ink hover:underline font-semibold"
+                        title="Delete notification"
+                        aria-label="Delete notification"
+                        data-testid="notification-delete-btn"
+                        disabled={deleteNotif.isPending}
+                        onClick={() => deleteNotif.mutate(item.id)}
+                        className="text-muted hover:text-red-600 p-0.5"
                       >
-                        Mark as read
+                        <Trash2 size={11} />
                       </button>
-                    )}
+                    </div>
                   </div>
                 </div>
               ))

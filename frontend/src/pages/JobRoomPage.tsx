@@ -14,17 +14,20 @@ import {
   Circle,
   Clock,
   ExternalLink,
-  HelpCircle,
   MessageSquare,
+  Pencil,
   Send,
   ShieldCheck,
   Sparkles,
+  Trash2,
+  X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { AgentActivity } from '@/components/AgentActivity'
 import { AgentCardVerification } from '@/components/AgentCardVerification'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { PaymentPanel } from '@/components/PaymentPanel'
@@ -36,7 +39,13 @@ import { TextAreaField } from '@/components/ui/input'
 import { JobRoomSkeleton, TextSkeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { useAgentActivity, useRunAgent } from '@/hooks/useAgent'
-import { useChangeJobStatus, useJobRoom, useSendMessage } from '@/hooks/useJobs'
+import {
+  useChangeJobStatus,
+  useDeleteMessage,
+  useJobRoom,
+  useSendMessage,
+  useUpdateMessage,
+} from '@/hooks/useJobs'
 import { clockTime, money, statusLabel } from '@/lib/format'
 
 interface MilestoneStep {
@@ -76,6 +85,8 @@ export function JobRoomPage() {
   const { user, isSignedIn } = useAuth()
   const room = useJobRoom(jobId)
   const sendMessage = useSendMessage(jobId ?? '')
+  const updateMessage = useUpdateMessage(jobId ?? '')
+  const deleteMessage = useDeleteMessage(jobId ?? '')
   const changeStatus = useChangeJobStatus(jobId ?? '')
   const activity = useAgentActivity(true)
   const runAgent = useRunAgent()
@@ -83,6 +94,9 @@ export function JobRoomPage() {
   const [command, setCommand] = useState('')
   const [pendingAction, setPendingAction] = useState<string | null>(null)
   const [showProviderAgentModal, setShowProviderAgentModal] = useState(false)
+  const [editingMsgId, setEditingMsgId] = useState<string | null>(null)
+  const [editingMsgBody, setEditingMsgBody] = useState('')
+  const [deletingMsg, setDeletingMsg] = useState<{ id: string; preview: string } | null>(null)
   const threadEnd = useRef<HTMLDivElement | null>(null)
 
   const messageCount = room.data?.messages.length ?? 0
@@ -293,6 +307,10 @@ export function JobRoomPage() {
                   messages.map((message) => {
                     const mine = message.sender_id === user?.id
                     const fromAgent = message.author_kind === 'agent'
+                    const isHumanAuthor = message.author_kind === 'client' || message.author_kind === 'provider'
+                    const withinEditWindow =
+                      Date.now() - new Date(message.created_at).getTime() <= 15 * 60 * 1000
+                    const isEditingThis = editingMsgId === message.id
                     return (
                       <div
                         key={message.id}
@@ -317,12 +335,77 @@ export function JobRoomPage() {
                               message.sender_display_name ?? 'Participant'
                             )}
                           </span>
-                          <span className="flex items-center gap-1">
-                            <Clock size={11} aria-hidden="true" />
-                            {clockTime(message.created_at)}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="flex items-center gap-1">
+                              <Clock size={11} aria-hidden="true" />
+                              {clockTime(message.created_at)}
+                              {message.edited_at ? ' (edited)' : ''}
+                            </span>
+                            {mine && isHumanAuthor && !isEditingThis && (
+                              <span className="flex items-center gap-1">
+                                {withinEditWindow && (
+                                  <button
+                                    type="button"
+                                    title="Edit message"
+                                    onClick={() => {
+                                      setEditingMsgId(message.id)
+                                      setEditingMsgBody(message.body)
+                                    }}
+                                    className="rounded p-0.5 text-muted hover:text-ink"
+                                  >
+                                    <Pencil size={11} />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  title="Delete message"
+                                  onClick={() =>
+                                    setDeletingMsg({
+                                      id: message.id,
+                                      preview: message.body.slice(0, 60),
+                                    })
+                                  }
+                                  className="rounded p-0.5 text-muted hover:text-red-600"
+                                >
+                                  <Trash2 size={11} />
+                                </button>
+                              </span>
+                            )}
+                          </div>
                         </div>
-                        <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed">{message.body}</p>
+                        {isEditingThis ? (
+                          <div className="mt-2 space-y-2">
+                            <textarea
+                              rows={2}
+                              value={editingMsgBody}
+                              onChange={(e) => setEditingMsgBody(e.target.value)}
+                              className="w-full rounded-xl border border-structural bg-page p-2 text-xs text-ink"
+                            />
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingMsgId(null)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-line px-2 py-1 text-[11px] text-ink"
+                              >
+                                <X size={11} /> Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={updateMessage.isPending || !editingMsgBody.trim()}
+                                onClick={() => {
+                                  void updateMessage
+                                    .mutateAsync({ messageId: message.id, body: editingMsgBody.trim() })
+                                    .then(() => setEditingMsgId(null))
+                                }}
+                                className="rounded-lg bg-ink px-2.5 py-1 text-[11px] font-bold text-page"
+                              >
+                                {updateMessage.isPending ? 'Saving...' : 'Save'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed">{message.body}</p>
+                        )}
                       </div>
                     )
                   })
@@ -357,7 +440,7 @@ export function JobRoomPage() {
                   <Button
                     type="submit"
                     loading={sendMessage.isPending}
-                    loadingLabel="Sending..."
+                    loadingText="Sending..."
                     disabled={!draft.trim() || sendMessage.isPending}
                   >
                     <Send size={14} aria-hidden="true" />
@@ -386,7 +469,7 @@ export function JobRoomPage() {
               {job.status === 'open' && !isClient && (
                 <Button
                   loading={pendingAction === 'apply' && changeStatus.isPending}
-                  loadingLabel="Accepting..."
+                  loadingText="Accepting..."
                   disabled={changeStatus.isPending}
                   onClick={() => handleStatusChange('assigned', 'apply')}
                   className="w-full"
@@ -399,7 +482,7 @@ export function JobRoomPage() {
               {job.status === 'requested' && isProvider ? (
                 <Button
                   loading={pendingAction === 'accept' && changeStatus.isPending}
-                  loadingLabel="Accepting job..."
+                  loadingText="Accepting job..."
                   disabled={changeStatus.isPending}
                   onClick={() => handleStatusChange('assigned', 'accept')}
                   className="w-full"
@@ -412,7 +495,7 @@ export function JobRoomPage() {
               {job.status === 'assigned' && isProvider ? (
                 <Button
                   loading={pendingAction === 'start' && changeStatus.isPending}
-                  loadingLabel="Starting work..."
+                  loadingText="Starting work..."
                   disabled={changeStatus.isPending}
                   onClick={() => handleStatusChange('in_progress', 'start')}
                   className="w-full"
@@ -424,7 +507,7 @@ export function JobRoomPage() {
               {job.status === 'in_progress' && isClient ? (
                 <Button
                   loading={pendingAction === 'complete' && changeStatus.isPending}
-                  loadingLabel="Completing..."
+                  loadingText="Completing..."
                   disabled={changeStatus.isPending}
                   onClick={() => handleStatusChange('completed', 'complete')}
                   className="w-full"
@@ -438,7 +521,7 @@ export function JobRoomPage() {
                 <Button
                   intent="secondary"
                   loading={pendingAction === 'dispute' && changeStatus.isPending}
-                  loadingLabel="Opening dispute..."
+                  loadingText="Opening dispute..."
                   disabled={changeStatus.isPending}
                   onClick={() => {
                     if (
@@ -460,7 +543,7 @@ export function JobRoomPage() {
                 <Button
                   intent="danger"
                   loading={pendingAction === 'cancel' && changeStatus.isPending}
-                  loadingLabel="Cancelling..."
+                  loadingText="Cancelling..."
                   disabled={changeStatus.isPending}
                   onClick={() => handleStatusChange('cancelled', 'cancel')}
                   className="w-full"
@@ -535,7 +618,7 @@ export function JobRoomPage() {
                 <Button
                   type="submit"
                   loading={runAgent.isPending}
-                  loadingLabel="Consulting agent..."
+                  loadingText="Consulting agent..."
                   disabled={!command.trim() || runAgent.isPending}
                 >
                   <Sparkles size={14} aria-hidden="true" />
@@ -567,6 +650,23 @@ export function JobRoomPage() {
           </Card>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deletingMsg)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingMsg(null)
+        }}
+        title="Delete this message?"
+        description={`Permanently delete message "${deletingMsg?.preview || ''}" from this job room?`}
+        confirmLabel="Delete message"
+        loading={deleteMessage.isPending}
+        onConfirm={() => {
+          if (!deletingMsg) return
+          void deleteMessage.mutateAsync(deletingMsg.id).then(() => {
+            setDeletingMsg(null)
+          })
+        }}
+      />
     </div>
   )
 }

@@ -7,7 +7,7 @@
  * Matches Gigr list patterns: responsive, skeletons, empty states, instant feedback.
  */
 
-import { Briefcase, Clock, Filter, Map as MapIcon, MapPin, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Briefcase, Map as MapIcon, MapPin, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -59,10 +59,8 @@ export function JobsPage() {
     }
   }, [searchParams, setSearchParams, isSignedIn, isLoading])
 
-  const coordinates = useLocationStore((state) => state.coordinates)
   const radiusKm = useLocationStore((state) => state.radiusKm)
   const setRadiusKm = useLocationStore((state) => state.setRadiusKm)
-  const source = useLocationStore((state) => state.source)
   const requestDeviceLocation = useLocationStore((state) => state.requestDeviceLocation)
 
   const nearby = useNearbyJobs()
@@ -334,7 +332,7 @@ export function JobsPage() {
                           : 'bg-sunken/60 text-muted hover:text-ink'
                       }`}
                     >
-                      {choice === 0 ? 'Any' : choice < 1 ? `${choice * 1000} m` : `${choice} km`}
+                      {choice < 1 ? `${choice * 1000} m` : `${choice} km`}
                     </button>
                   ))}
                 </div>

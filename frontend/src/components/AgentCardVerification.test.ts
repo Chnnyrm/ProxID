@@ -15,8 +15,8 @@ describe('AgentCardVerification 5-point verification contract', () => {
   })
 
   it('detects tampering when live card hash diverges from on-chain hash', () => {
-    const onChainHash = '853e0408aa2dc34e4bc3a815f3842c4d043f1ef87bb4914465afdff9ecc5d10f'
-    const liveCalculatedHash = 'f0e2a149b5c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8'
+    const onChainHash: string = '853e0408aa2dc34e4bc3a815f3842c4d043f1ef87bb4914465afdff9ecc5d10f'
+    const liveCalculatedHash: string = 'f0e2a149b5c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8'
 
     const hashCheck = {
       name: 'card_hash_matches',

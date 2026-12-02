@@ -8,7 +8,7 @@
  * - Pure ASCII only.
  */
 
-import { Check, Crosshair, MapPin, Navigation as NavIcon, X } from 'lucide-react'
+import { Check, Crosshair, MapPin, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { MapContainer, Marker, TileLayer } from 'react-leaflet'
 import L from 'leaflet'

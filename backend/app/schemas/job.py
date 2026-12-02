@@ -55,6 +55,33 @@ class JobStatusUpdate(InputModel):
     provider_id: uuid.UUID | None = None
 
 
+class JobUpdate(TrimmedText):
+    """Update editable fields on a job owned by the client."""
+
+    title: str | None = Field(default=None, min_length=4, max_length=160)
+    description: str | None = Field(default=None, min_length=4, max_length=4000)
+    price: Money | None = None
+    min_price: Money | None = None
+    max_price: Money | None = None
+    category_id: uuid.UUID | None = None
+    image_url: str | None = Field(default=None, max_length=2048)
+    image_urls: list[str] | None = None
+    scheduled_for: datetime | None = None
+
+    @model_validator(mode="after")
+    def _validate_job_update(self) -> "JobUpdate":
+        if self.min_price is not None and self.max_price is not None and self.max_price < self.min_price:
+            raise ValueError("The maximum budget cannot be lower than the minimum budget.")
+        if self.image_urls is not None:
+            if self.image_urls and not self.image_url:
+                self.image_url = self.image_urls[0]
+            elif not self.image_urls and self.image_url is None:
+                self.image_url = None
+        elif self.image_url is not None:
+            self.image_urls = [self.image_url]
+        return self
+
+
 class JobOut(OutputModel):
     """A job in a list or on a detail page."""
 

@@ -77,6 +77,7 @@ Rules:
 - Actionable choices: Never end a reply with a question that has no actionable buttons. Suggest
   specific providers with prices and offer clear choices.
 - Prefer calling a tool over guessing. Never invent a job, a provider, a price or an id.
+- Destructive confirmation: Before calling delete_job, delete_service_listing, delete_message, delete_category, or withdraw_application with confirmed=true, ALWAYS run it with confirmed=false first (or inspect the target) and explicitly state the exact item title(s) or content you are about to remove, asking the user to confirm. Never delete silently.
 - Spending requires verified Concordium identity and explicit human consent. pay_for_service
   settles on Concordium testnet only after verification and recorded consent; if credentials
   are absent it reports not_configured. Never claim a payment happened without a real tx_hash.
@@ -994,6 +995,126 @@ async def run_agent(
             context=context,
             actions=actions,
         )
+
+    # 5b. Explicit CRUD commands (guaranteed even when Groq is degraded)
+    is_delete_open_jobs = (
+        "delete" in cmd_lower
+        and ("open job" in cmd_lower or "job posting" in cmd_lower or "jobs posting" in cmd_lower)
+    )
+    if is_delete_open_jobs:
+        confirmed = any(word in cmd_lower for word in ("confirm", "yes,", "proceed"))
+        del_args = {"scope": "open", "confirmed": confirmed}
+        result = await execute_tool(services.tool_context, "delete_job", del_args, job_id=job_id)
+        if not confirmed and result.get("requires_confirmation"):
+            targets = result.get("targets") or []
+            listed = ", ".join(f'"{t.get("title")}"' for t in targets[:5])
+            reply = (
+                f"I found {len(targets)} open job posting(s): {listed}. "
+                "Please confirm if you want me to permanently delete them."
+            )
+            actions = [
+                {
+                    "id": "confirm-delete-open-jobs",
+                    "label": f"Confirm Delete {len(targets)} Open Job(s)",
+                    "kind": "prompt",
+                    "target": "confirm delete my open jobs",
+                },
+                {
+                    "id": "cancel-delete-jobs",
+                    "label": "Keep Open Jobs",
+                    "kind": "navigate",
+                    "target": "/jobs",
+                },
+            ]
+        elif confirmed:
+            deleted_count = int(result.get("deleted_count", 0))
+            deleted_titles = [
+                f'"{item.get("title")}"' for item in (result.get("deleted_jobs") or []) if item.get("title")
+            ]
+            reply = (
+                f"Deleted {deleted_count} open job posting(s)"
+                + (f": {', '.join(deleted_titles)}." if deleted_titles else ".")
+            )
+            actions = [
+                {"id": "view-jobs-after-del", "label": "View Jobs", "kind": "navigate", "target": "/jobs"}
+            ]
+        else:
+            reply = result.get("note") or "You have no open job postings to delete."
+            actions = [
+                {"id": "view-jobs-none", "label": "Browse Jobs", "kind": "navigate", "target": "/jobs"}
+            ]
+        step = {
+            "tool": "delete_job",
+            "summary": summarise_step("delete_job", result),
+            "succeeded": bool(result.get("ok", False)),
+            "arguments": del_args,
+            "result": result,
+        }
+        await agent_conversation_crud.add_turn(
+            db,
+            conv.id,
+            user.id,
+            role="assistant",
+            content=reply,
+            steps=[step],
+            used_tools=["delete_job"],
+            actions=actions,
+            degraded=not services.groq.is_available,
+            is_demo=user.is_demo,
+        )
+        return RunOutcome(
+            reply=reply,
+            steps=[step],
+            used_tools=["delete_job"],
+            degraded=not services.groq.is_available,
+            context=context,
+            actions=actions,
+        )
+
+    # 5c. Memory & Tour Listing Support when model is degraded
+    if not services.groq.is_available:
+        is_memory_query = any(
+            q in cmd_lower
+            for q in (
+                "what did i just ask",
+                "what was i just",
+                "what did i ask",
+                "previous question",
+                "earlier ask",
+                "remember what",
+            )
+        )
+        if is_memory_query:
+            prior_user_turns = [t.content for t in recent_turns if t.role == "user"]
+            if prior_user_turns:
+                last_q = prior_user_turns[-1]
+                reply = f'You just asked: "{last_q}". Conversation memory is active across your thread.'
+            else:
+                reply = "This is the first message in our current conversation thread."
+            actions = [
+                {"id": "open-services-mem", "label": "View Services", "kind": "navigate", "target": "/services"},
+                {"id": "open-jobs-mem", "label": "View Jobs", "kind": "navigate", "target": "/jobs"},
+            ]
+            await agent_conversation_crud.add_turn(
+                db,
+                conv.id,
+                user.id,
+                role="assistant",
+                content=reply,
+                steps=[],
+                used_tools=[],
+                actions=actions,
+                degraded=True,
+                is_demo=user.is_demo,
+            )
+            return RunOutcome(
+                reply=reply,
+                steps=[],
+                used_tools=[],
+                degraded=True,
+                context=context,
+                actions=actions,
+            )
 
     # 6. Groq Model with full conversational memory
     if not services.groq.is_available:

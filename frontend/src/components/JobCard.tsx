@@ -10,18 +10,26 @@
  * - Pure ASCII.
  */
 
-import { Check, ChevronRight, Clock, MapPin, Send, X, Zap } from 'lucide-react'
+import { Check, ChevronRight, Clock, MapPin, Pencil, Send, Trash2, X, XCircle, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HouseIllustration } from '@/components/illustrations/CartoonIllustrations'
 import { ListingSlideshow } from '@/components/ListingSlideshow'
-import { SafeImage } from '@/components/SafeImage'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/hooks/useAuth'
-import { useAppliedJobIds, useApplyJob, usePrefetchJob } from '@/hooks/useJobs'
+import {
+  useAppliedJobIds,
+  useApplyJob,
+  useCloseJob,
+  useDeleteJob,
+  usePrefetchJob,
+  useWithdrawApplication,
+} from '@/hooks/useJobs'
 import { distance, money, statusLabel, timeAgo } from '@/lib/format'
 import { useLightboxStore } from '@/store/lightboxStore'
+import { useUndoStore } from '@/store/undoStore'
 import type { Job } from '@/types/api'
 
 export function JobCard({ job }: { job: Job }) {
@@ -31,8 +39,14 @@ export function JobCard({ job }: { job: Job }) {
   const openLightbox = useLightboxStore((state) => state.openLightbox)
   const appliedQuery = useAppliedJobIds(isSignedIn)
   const applyJob = useApplyJob()
+  const closeJob = useCloseJob()
+  const deleteJob = useDeleteJob()
+  const withdrawApp = useWithdrawApplication()
+  const showUndo = useUndoStore((state) => state.showNotice)
 
   const [showApplyModal, setShowApplyModal] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [confirmWithdrawOpen, setConfirmWithdrawOpen] = useState(false)
   const [proposalMessage, setProposalMessage] = useState('')
   const [justApplied, setJustApplied] = useState(false)
 
@@ -134,22 +148,86 @@ export function JobCard({ job }: { job: Job }) {
           </div>
         </div>
 
-        {/* Card Footer: Apply Action & Chevron */}
+        {/* Card Footer: Apply / Owner CRUD Actions & Chevron */}
         <div className="flex items-center justify-between border-t border-line/60 pt-2.5 mt-1">
-          <div>
+          <div
+            onClick={(e) => {
+              if (isClient || (isApplied && isOpen)) {
+                e.preventDefault()
+                e.stopPropagation()
+              }
+            }}
+          >
             {isClient ? (
-              <span className="font-mono text-[10px] uppercase text-muted tracking-wider">
-                Your Job Post
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="job-card-edit-btn"
+                  title="Edit job"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    navigate(`/jobs/${job.id}?edit=1`)
+                  }}
+                  className="rounded-lg border border-line bg-surface p-1.5 text-ink hover:bg-sunken"
+                >
+                  <Pencil size={12} />
+                </button>
+                {job.status !== 'completed' && job.status !== 'cancelled' && (
+                  <button
+                    type="button"
+                    data-testid="job-card-close-btn"
+                    title="Close job"
+                    disabled={closeJob.isPending}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      void closeJob.mutateAsync(job.id)
+                    }}
+                    className="rounded-lg border border-line bg-surface p-1.5 text-ink hover:bg-sunken"
+                  >
+                    <XCircle size={12} />
+                  </button>
+                )}
+                {!job.x402_tx_hash && job.status !== 'in_progress' && job.status !== 'completed' && (
+                  <button
+                    type="button"
+                    data-testid="job-card-delete-btn"
+                    title="Delete job"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setConfirmDeleteOpen(true)
+                    }}
+                    className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-700 hover:bg-red-500/20"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                )}
+              </div>
             ) : isOpen ? (
               isApplied ? (
-                <span
-                  data-testid="applied-badge"
-                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-sunken px-2.5 py-1 text-xs font-mono font-bold text-muted cursor-not-allowed"
-                >
-                  <Check size={12} className="text-muted" />
-                  <span>Applied</span>
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    data-testid="applied-badge"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-sunken px-2.5 py-1 text-xs font-mono font-bold text-muted"
+                  >
+                    <Check size={12} className="text-muted" />
+                    <span>Applied</span>
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="card-withdraw-btn"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setConfirmWithdrawOpen(true)
+                    }}
+                    className="rounded-lg border border-line bg-surface px-2 py-1 text-[11px] font-mono text-ink hover:bg-sunken"
+                  >
+                    Withdraw
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -170,6 +248,41 @@ export function JobCard({ job }: { job: Job }) {
           </div>
         </div>
       </Link>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title={`Delete "${job.title}"?`}
+        description={`Permanently delete job posting "${job.title}"? This removes the posting and its applications.`}
+        confirmLabel="Delete job"
+        loading={deleteJob.isPending}
+        onConfirm={() => {
+          void deleteJob.mutateAsync(job.id).then(() => {
+            setConfirmDeleteOpen(false)
+            showUndo(`Deleted job "${job.title}".`)
+          })
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmWithdrawOpen}
+        onOpenChange={setConfirmWithdrawOpen}
+        title={`Withdraw application?`}
+        description={`Withdraw your pending application from "${job.title}"?`}
+        confirmLabel="Withdraw"
+        loading={withdrawApp.isPending}
+        onConfirm={() => {
+          void withdrawApp.mutateAsync(job.id).then(() => {
+            setJustApplied(false)
+            setConfirmWithdrawOpen(false)
+            showUndo(`Withdrew application from "${job.title}".`, () =>
+              applyJob.mutateAsync({ jobId: job.id, proposedPrice: job.price }).then(() => {
+                setJustApplied(true)
+              }),
+            )
+          })
+        }}
+      />
 
       {/* Quick Apply Modal */}
       {showApplyModal && (

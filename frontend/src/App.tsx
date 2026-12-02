@@ -15,6 +15,7 @@ import { OnboardingOverlay } from '@/components/OnboardingOverlay'
 import { StoryTourModal } from '@/components/StoryTourModal'
 import { PwaInstallPrompt } from '@/components/PwaInstallPrompt'
 import { RequireAuthModal } from '@/components/RequireAuthModal'
+import { UndoToast } from '@/components/UndoToast'
 import VoiceAssistant from '@/components/VoiceAssistant'
 import { registerServiceWorker, syncPushSubscription } from '@/lib/push'
 import { useLocationStore } from '@/store/locationStore'
@@ -36,7 +37,6 @@ import { useAuthStore } from '@/store/authStore'
 
 export function App() {
   const bootstrap = useAuthStore((state) => state.bootstrap)
-  const session = useAuthStore((state) => state.session)
   const status = useAuthStore((state) => state.status)
   const location = useLocation()
   const isLanding = location.pathname === '/'
@@ -59,10 +59,10 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (session) {
+    if (isSignedIn) {
       void syncPushSubscription()
     }
-  }, [session])
+  }, [isSignedIn])
 
   return (
     <div className="flex min-h-screen flex-col bg-page text-ink">
@@ -75,6 +75,7 @@ export function App() {
       <RequireAuthModal />
       <LocationPromptModal />
       <PwaInstallPrompt />
+      <UndoToast />
       <main className="flex-1 lg:pl-24 pb-20 lg:pb-0">
         <ErrorBoundary resetKey={location.pathname}>
           <Routes>

@@ -11,10 +11,11 @@ incremented in the same transaction as the insert.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core.errors import NotFoundError, ValidationError
+from ..core.errors import AuthorizationError, ConflictError, NotFoundError, ValidationError
 from ..crud import job as job_crud
 from ..crud import message as message_crud
 from ..crud import user as user_crud
@@ -133,6 +134,7 @@ class MessageService:
             body=message.body,
             sender_display_name=actor.display_name,
             is_demo=message.is_demo,
+            edited_at=getattr(message, "edited_at", None),
             created_at=message.created_at,
         )
 
@@ -164,10 +166,109 @@ class MessageService:
                     else None
                 ),
                 is_demo=message.is_demo,
+                edited_at=getattr(message, "edited_at", None),
                 created_at=message.created_at,
             )
             for message in messages
         ]
+
+    async def update_message(
+        self,
+        db: AsyncSession,
+        actor: User,
+        message_id: uuid.UUID,
+        body: str,
+        *,
+        edit_window_minutes: int = 15,
+    ) -> MessageOut:
+        """Edit the caller's own message within the allowed window."""
+        cleaned = (body or "").strip()
+        if not cleaned:
+            raise ValidationError(
+                f"update_message refused: empty body for message_id={message_id}",
+                operation="update_message",
+                external_message="Message text cannot be empty.",
+            )
+        message = await message_crud.get_by_id(db, message_id)
+        if message is None:
+            raise NotFoundError(
+                f"update_message failed: message_id={message_id} not found",
+                operation="update_message",
+                external_message="We could not find that message.",
+            )
+        if message.sender_id != actor.id or message.author_kind not in {"client", "provider"}:
+            raise AuthorizationError(
+                f"update_message denied: actor={actor.id} is not author of message_id={message_id}",
+                operation="update_message",
+                external_message="You can only edit your own messages.",
+            )
+        if message.created_at is not None:
+            created_utc = (
+                message.created_at
+                if message.created_at.tzinfo is not None
+                else message.created_at.replace(tzinfo=timezone.utc)
+            )
+            if datetime.now(timezone.utc) - created_utc > timedelta(minutes=edit_window_minutes):
+                raise ConflictError(
+                    f"update_message refused: edit window expired for message_id={message_id}",
+                    operation="update_message",
+                    external_message=f"Messages can only be edited within {edit_window_minutes} minutes of sending.",
+                )
+        updated = await message_crud.update_body(db, message, cleaned)
+        await self._audit.record(
+            db,
+            action="update_message",
+            subject_type="job",
+            subject_id=str(updated.job_id),
+            outcome="success",
+            actor_id=actor.id,
+            detail={"message_id": str(updated.id), "length": len(cleaned)},
+        )
+        return MessageOut(
+            id=updated.id,
+            job_id=updated.job_id,
+            sender_id=updated.sender_id,
+            author_kind=updated.author_kind,
+            body=updated.body,
+            sender_display_name=actor.display_name,
+            is_demo=updated.is_demo,
+            edited_at=updated.edited_at,
+            created_at=updated.created_at,
+        )
+
+    async def delete_message(
+        self, db: AsyncSession, actor: User, message_id: uuid.UUID
+    ) -> dict[str, str]:
+        """Delete a message authored by the caller."""
+        message = await message_crud.get_by_id(db, message_id)
+        if message is None:
+            raise NotFoundError(
+                f"delete_message failed: message_id={message_id} not found",
+                operation="delete_message",
+                external_message="We could not find that message.",
+            )
+        if message.sender_id != actor.id or message.author_kind not in {"client", "provider"}:
+            raise AuthorizationError(
+                f"delete_message denied: actor={actor.id} is not author of message_id={message_id}",
+                operation="delete_message",
+                external_message="You can only delete your own messages.",
+            )
+        job = await job_crud.get_by_id(db, message.job_id)
+        deleted_job_id = str(message.job_id)
+        deleted_id = str(message.id)
+        await message_crud.delete_message(db, message)
+        if job is not None and (job.message_count or 0) > 0:
+            await job_crud.update_fields(db, job, message_count=max(0, job.message_count - 1))
+        await self._audit.record(
+            db,
+            action="delete_message",
+            subject_type="job",
+            subject_id=deleted_job_id,
+            outcome="success",
+            actor_id=actor.id,
+            detail={"message_id": deleted_id},
+        )
+        return {"deleted_id": deleted_id, "job_id": deleted_job_id}
 
     def to_participant(self, user: User):
         """The public shape of a room participant."""

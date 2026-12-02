@@ -61,8 +61,9 @@ export function ImageMultiUpload({
       fileInputRef.current.value = ''
     }
 
-    if (selectedFiles.length > 0) {
-      setCurrentEditFile(selectedFiles[0])
+    const firstFile = selectedFiles[0]
+    if (firstFile) {
+      setCurrentEditFile(firstFile)
       setPendingQueue(selectedFiles.slice(1))
       setIsEditorOpen(true)
     }
@@ -81,7 +82,7 @@ export function ImageMultiUpload({
     uploadMedia
       .mutateAsync({ file: fileToUpload, purpose: 'listings' })
       .then((res) => {
-        const uploadedUrl = res.data?.url
+        const uploadedUrl = res.url
         if (uploadedUrl) {
           onChange([...value, uploadedUrl])
         }
@@ -134,6 +135,7 @@ export function ImageMultiUpload({
     if (toIndex < 0 || toIndex >= value.length) return
     const updated = [...value]
     const [moved] = updated.splice(fromIndex, 1)
+    if (moved === undefined) return
     updated.splice(toIndex, 0, moved)
     onChange(updated)
   }

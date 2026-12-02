@@ -13,8 +13,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, BookOpen, Sparkles, X, Zap } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { ArrowLeft, ArrowRight, BookOpen, X, Zap } from 'lucide-react'
 
 import { AgentCharacterIllustration } from '@/components/illustrations/CartoonIllustrations'
 import { useAuthStore } from '@/store/authStore'
@@ -78,6 +78,7 @@ export function OnboardingOverlay() {
 
   const isTourActive = useTourStore((state) => state.isTourActive)
   const tourType = useTourStore((state) => state.tourType)
+  const isDemoMode = useTourStore((state) => state.isDemoMode)
   const setTourActive = useTourStore((state) => state.setTourActive)
 
   const [open, setOpen] = useState(false)
@@ -96,20 +97,23 @@ export function OnboardingOverlay() {
 
   // Auto-launch choice modal for first-time authenticated users on app routes
   useEffect(() => {
+    if (isDemoParam || isDemoMode || tourType === 'story') {
+      setOpen(false)
+      return
+    }
     if (
       status === 'signed-in' &&
       user &&
       !user.onboarded &&
       !isPublicOrForbidden &&
-      !isTourActive &&
-      !isDemoParam
+      !isTourActive
     ) {
       setOpen(true)
       setShowChoice(true)
       setStepIndex(0)
       setTourActive(true, 'quick')
     }
-  }, [status, user, isPublicOrForbidden, isTourActive, isDemoParam, setTourActive])
+  }, [status, user, isPublicOrForbidden, isTourActive, isDemoParam, isDemoMode, tourType, setTourActive])
 
   // Listen for manual trigger to replay tour
   useEffect(() => {
@@ -140,7 +144,7 @@ export function OnboardingOverlay() {
 
   // Find and measure target element with scroll and visibility verification
   const measureTarget = useCallback(() => {
-    if (showChoice || !open || tourType !== 'quick') {
+    if (showChoice || !open || tourType !== 'quick' || !activeStep) {
       setTargetRect(null)
       return
     }
@@ -172,7 +176,7 @@ export function OnboardingOverlay() {
 
   // Handle route navigation when step changes
   useEffect(() => {
-    if (!open || showChoice || tourType !== 'quick') return
+    if (!open || showChoice || tourType !== 'quick' || !activeStep) return
 
     if (location.pathname !== activeStep.route) {
       navigate(activeStep.route)
@@ -474,17 +478,17 @@ export function OnboardingOverlay() {
               </span>
               <span className="h-1 w-1 rounded-full bg-accent" />
               <span className="font-mono text-[10px] uppercase tracking-wider text-ink font-semibold">
-                {activeStep.title}
+                {activeStep?.title}
               </span>
             </div>
 
             {/* Story Scenario & Explanation */}
             <div className="mt-2.5 space-y-1">
               <p className="text-sm font-bold text-ink leading-snug">
-                &ldquo;{activeStep.story}&rdquo;
+                &ldquo;{activeStep?.story}&rdquo;
               </p>
               <p className="text-xs text-muted leading-relaxed">
-                {activeStep.lesson}
+                {activeStep?.lesson}
               </p>
             </div>
 

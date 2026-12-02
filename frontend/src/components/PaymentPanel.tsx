@@ -57,7 +57,7 @@ export function PaymentPanel({
         hint="Single flow: Concordium ZK identity + attributable consent + x402 settlement."
         action={
           isSettled ? (
-            <Badge tone="positive" className="inline-flex items-center gap-1">
+            <Badge tone="verified" className="inline-flex items-center gap-1">
               <CheckCircle size={11} aria-hidden="true" />
               Verified & Settled
             </Badge>
@@ -227,7 +227,7 @@ export function PaymentPanel({
                   intent="primary"
                   onClick={() => verifyAndPay.mutate({ consentConfirmed: true })}
                   loading={busy}
-                  loadingLabel="Recording consent and settling x402..."
+                  loadingText="Recording consent and settling x402..."
                   disabled={busy}
                   className="w-full"
                 >

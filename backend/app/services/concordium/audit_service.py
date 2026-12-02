@@ -55,7 +55,12 @@ AUDIT_ACTIONS = (
     "create_listing",
     "update_listing",
     "set_listing_active",
+    "delete_listing",
+    "restore_listing",
     "post_job",
+    "update_job",
+    "close_job",
+    "delete_job",
     "assign_provider",
     "accept_job",
     "start_job",
@@ -63,6 +68,8 @@ AUDIT_ACTIONS = (
     "cancel_job",
     "dispute_job",
     "send_message",
+    "update_message",
+    "delete_message",
     "run_agent",
     "initiate_x402_payment",
     "settle_x402_payment",
@@ -71,7 +78,12 @@ AUDIT_ACTIONS = (
     "human_consent",
     "verify_and_pay",
     "register_agent",
+    "update_agent_card",
     "apply_job",
+    "withdraw_application",
+    "rename_category",
+    "delete_category",
+    "delete_notification",
 )
 
 #: Detail keys that may be stored as-is. Everything else is reduced to a hash.
@@ -336,10 +348,18 @@ class AuditService:
         """Anchor the hashes of recent unanchored records with RegisterData on Concordium.
 
         Calls the x402 facilitator which signs with the funded sponsor account.
+        Propagates configuration or dependency errors instead of returning a silent zero.
         """
         unanchored = await audit_crud.list_unanchored(db, limit=limit)
         if not unanchored:
             return AnchorResult(anchored=0, batch_reference="")
+
+        facilitator_url = getattr(self._settings, "X402_FACILITATOR_URL", None)
+        if not facilitator_url:
+            raise NotConfiguredError(
+                "the Concordium audit anchor (X402_FACILITATOR_URL is empty; point it at the Node x402 facilitator service)",
+                operation="anchor_pending",
+            )
 
         anchored_count = 0
         latest_tx = ""
@@ -350,9 +370,22 @@ class AuditService:
                     await audit_crud.update_anchor(db, event, anchor_tx_hash=tx_hash)
                     anchored_count += 1
                     latest_tx = tx_hash
-            except NotConfiguredError:
+            except (NotConfiguredError, DependencyUnavailableError) as err:
+                if anchored_count == 0:
+                    raise
+                logger.warning(
+                    f"partial audit anchor stopped at {anchored_count}: {err}",
+                    extra={"operation": "anchor_pending", "event_id": str(event.id)},
+                )
                 break
             except Exception as err:
+                if anchored_count == 0:
+                    raise DependencyUnavailableError(
+                        "x402_facilitator",
+                        f"unexpected anchor failure: {err}",
+                        operation="anchor_pending",
+                        external_message=f"Could not anchor audit records: {err}",
+                    ) from err
                 logger.warning(
                     f"could not anchor audit event {event.id}: {err}",
                     extra={"operation": "anchor_audit_event", "event_id": str(event.id)},

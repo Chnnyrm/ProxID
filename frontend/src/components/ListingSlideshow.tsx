@@ -59,12 +59,14 @@ export function ListingSlideshow({
   }
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartXRef.current = e.touches[0].clientX
+    const touch = e.touches[0]
+    if (touch) touchStartXRef.current = touch.clientX
   }
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartXRef.current === null || !hasMultiple) return
-    const touchEndX = e.changedTouches[0].clientX
+    const touch = e.changedTouches[0]
+    if (!touch || touchStartXRef.current === null || !hasMultiple) return
+    const touchEndX = touch.clientX
     const diff = touchEndX - touchStartXRef.current
     touchStartXRef.current = null
 

@@ -13,7 +13,7 @@
  * Re-verifies every time the card is opened (never cached).
  */
 
-import { CheckCircle2, XCircle, ShieldCheck, ShieldAlert, RefreshCw, AlertTriangle, ExternalLink } from 'lucide-react'
+import { CheckCircle2, XCircle, ShieldCheck, ShieldAlert, RefreshCw, AlertTriangle } from 'lucide-react'
 import { useState } from 'react'
 import { useVerifyAgentCard } from '@/hooks/useAgent'
 import { Button } from '@/components/ui/button'

@@ -38,7 +38,7 @@ from ..models.job import TERMINAL_JOB_STATUSES, Job
 from ..models.service import ServiceListing
 from ..models.user import User
 from ..schemas.application import ApplicationOut
-from ..schemas.job import JobCreate, JobOut, JobRoomOut
+from ..schemas.job import JobCreate, JobOut, JobRoomOut, JobUpdate
 from ..schemas.message import MessageOut
 from .concordium.audit_service import AuditService
 from .user_service import to_user_out
@@ -310,6 +310,17 @@ class JobService:
 
         existing = await application_crud.get_by_job_and_applicant(db, job_id, actor.id)
         if existing is not None:
+            if existing.status == "withdrawn":
+                reapplied = await application_crud.set_status(db, existing, "pending")
+                return ApplicationOut(
+                    id=reapplied.id,
+                    job_id=reapplied.job_id,
+                    applicant_id=reapplied.applicant_id,
+                    message=reapplied.message,
+                    proposed_price=float(reapplied.proposed_price) if reapplied.proposed_price is not None else None,
+                    status=reapplied.status,
+                    created_at=reapplied.created_at,
+                )
             return ApplicationOut(
                 id=existing.id,
                 job_id=existing.job_id,
@@ -634,6 +645,231 @@ class JobService:
             )
         decorated = await self._decorate(db, [(refreshed, None)])
         return decorated[0]
+
+    async def update_job(
+        self, db: AsyncSession, actor: User, job_id: uuid.UUID, payload: JobUpdate
+    ) -> JobOut:
+        """Update fields on an editable job owned by the client."""
+        job = await job_crud.get_by_id(db, job_id)
+        if job is None:
+            raise NotFoundError(
+                f"update_job failed: job_id={job_id} not found",
+                operation="update_job",
+                external_message="We could not find that job.",
+            )
+        if job.client_id != actor.id:
+            raise AuthorizationError(
+                f"update_job denied: actor={actor.id} does not own job_id={job_id}",
+                operation="update_job",
+                external_message="You can only edit jobs you posted yourself.",
+            )
+        if job.status in TERMINAL_JOB_STATUSES or job.x402_tx_hash:
+            raise ConflictError(
+                f"update_job refused: job_id={job_id} is {job.status}",
+                operation="update_job",
+                external_message="Completed, cancelled, or settled jobs cannot be edited.",
+            )
+        fields = payload.model_dump(exclude_unset=True)
+        if "category_id" in fields and fields["category_id"] is not None:
+            category = await category_crud.get_by_id(db, fields["category_id"])
+            if category is None:
+                raise ValidationError(
+                    f"update_job refused: category_id={fields['category_id']} does not exist",
+                    operation="update_job",
+                    external_message="Pick a valid category.",
+                )
+        updated = await job_crud.update_fields(db, job, **fields)
+        await self._audit.record(
+            db,
+            action="update_job",
+            subject_type="job",
+            subject_id=str(job.id),
+            outcome="success",
+            actor_id=actor.id,
+            detail={"fields": sorted(fields.keys())},
+        )
+        decorated = await self._decorate(db, [(updated, None)], actor=actor)
+        return decorated[0]
+
+    async def close_job(
+        self, db: AsyncSession, actor: User, job_id: uuid.UUID
+    ) -> JobOut:
+        """Close an open or active job posting owned by the client."""
+        job = await job_crud.get_by_id(db, job_id)
+        if job is None:
+            raise NotFoundError(
+                f"close_job failed: job_id={job_id} not found",
+                operation="close_job",
+                external_message="We could not find that job.",
+            )
+        if job.client_id != actor.id:
+            raise AuthorizationError(
+                f"close_job denied: actor={actor.id} does not own job_id={job_id}",
+                operation="close_job",
+                external_message="Only the client who posted this job can close it.",
+            )
+        if job.status in TERMINAL_JOB_STATUSES:
+            raise ConflictError(
+                f"close_job refused: job_id={job_id} already {job.status}",
+                operation="close_job",
+                external_message=f"This job is already {job.status}.",
+            )
+        changed = await job_crud.transition_status(db, job_id, [job.status], "cancelled")
+        if not changed:
+            raise ConflictError(
+                f"close_job conflict: job_id={job_id} changed concurrently",
+                operation="close_job",
+                external_message="This job changed state concurrently. Refresh and try again.",
+            )
+        await self._audit.record(
+            db,
+            action="close_job",
+            subject_type="job",
+            subject_id=str(job_id),
+            outcome="success",
+            actor_id=actor.id,
+            detail={"from_status": job.status, "to_status": "cancelled"},
+        )
+        refreshed = await job_crud.get_by_id(db, job_id)
+        decorated = await self._decorate(db, [(refreshed, None)], actor=actor)  # type: ignore[list-item]
+        return decorated[0]
+
+    async def delete_job(
+        self, db: AsyncSession, actor: User, job_id: uuid.UUID
+    ) -> dict[str, str]:
+        """Permanently delete an unsettled job owned by the client."""
+        job = await job_crud.get_by_id(db, job_id)
+        if job is None:
+            raise NotFoundError(
+                f"delete_job failed: job_id={job_id} not found",
+                operation="delete_job",
+                external_message="We could not find that job.",
+            )
+        if job.client_id != actor.id:
+            raise AuthorizationError(
+                f"delete_job denied: actor={actor.id} does not own job_id={job_id}",
+                operation="delete_job",
+                external_message="You can only delete jobs you posted yourself.",
+            )
+        if job.x402_tx_hash or job.status in ("in_progress", "completed"):
+            raise ConflictError(
+                f"delete_job refused: job_id={job_id} status={job.status} settled={bool(job.x402_tx_hash)}",
+                operation="delete_job",
+                external_message="Jobs that are in progress, completed, or settled on chain cannot be deleted.",
+            )
+        deleted_title = job.title
+        await job_crud.delete_job(db, job)
+        await self._audit.record(
+            db,
+            action="delete_job",
+            subject_type="job",
+            subject_id=str(job_id),
+            outcome="success",
+            actor_id=actor.id,
+            detail={"status": job.status},
+        )
+        return {"deleted_id": str(job_id), "title": deleted_title}
+
+    async def list_my_applications(
+        self, db: AsyncSession, actor: User
+    ) -> list[ApplicationOut]:
+        """Return the caller's own submitted applications, newest first."""
+        apps = await application_crud.list_by_applicant(db, actor.id)
+        return [
+            ApplicationOut(
+                id=a.id,
+                job_id=a.job_id,
+                applicant_id=a.applicant_id,
+                message=a.message,
+                proposed_price=float(a.proposed_price) if a.proposed_price is not None else None,
+                status=a.status,
+                applicant_display_name=actor.display_name,
+                applicant_avatar_url=actor.avatar_url,
+                applicant_username=actor.username,
+                applicant_concordium_verified=actor.concordium_verified,
+                created_at=a.created_at,
+            )
+            for a in apps
+        ]
+
+    async def list_job_applications(
+        self, db: AsyncSession, actor: User, job_id: uuid.UUID
+    ) -> list[ApplicationOut]:
+        """Return applications visible to the job owner (all) or applicant (own)."""
+        job = await job_crud.get_by_id(db, job_id)
+        if job is None:
+            raise NotFoundError(
+                f"list_job_applications failed: job_id={job_id} not found",
+                operation="list_job_applications",
+                external_message="We could not find that job.",
+            )
+        apps = await application_crud.list_by_job(db, job_id)
+        if actor.id != job.client_id:
+            apps = [a for a in apps if a.applicant_id == actor.id]
+        applicants = await user_crud.get_many_by_ids(db, [a.applicant_id for a in apps])
+        return [
+            ApplicationOut(
+                id=a.id,
+                job_id=a.job_id,
+                applicant_id=a.applicant_id,
+                message=a.message,
+                proposed_price=float(a.proposed_price) if a.proposed_price is not None else None,
+                status=a.status,
+                applicant_display_name=applicants[a.applicant_id].display_name if a.applicant_id in applicants else None,
+                applicant_avatar_url=applicants[a.applicant_id].avatar_url if a.applicant_id in applicants else None,
+                applicant_username=applicants[a.applicant_id].username if a.applicant_id in applicants else None,
+                applicant_concordium_verified=applicants[a.applicant_id].concordium_verified if a.applicant_id in applicants else False,
+                created_at=a.created_at,
+            )
+            for a in apps
+        ]
+
+    async def withdraw_application(
+        self, db: AsyncSession, actor: User, job_id: uuid.UUID
+    ) -> ApplicationOut:
+        """Withdraw the caller's own pending application from a job."""
+        existing = await application_crud.get_by_job_and_applicant(db, job_id, actor.id)
+        if existing is None:
+            raise NotFoundError(
+                f"withdraw_application failed: no application by actor={actor.id} on job_id={job_id}",
+                operation="withdraw_application",
+                external_message="You do not have an application on this job.",
+            )
+        if existing.applicant_id != actor.id:
+            raise AuthorizationError(
+                f"withdraw_application denied: actor={actor.id}",
+                operation="withdraw_application",
+                external_message="You can only withdraw your own application.",
+            )
+        if existing.status != "pending":
+            raise ConflictError(
+                f"withdraw_application refused: status={existing.status}",
+                operation="withdraw_application",
+                external_message=f"Only pending applications can be withdrawn (current status: {existing.status}).",
+            )
+        updated = await application_crud.set_status(db, existing, "withdrawn")
+        await self._audit.record(
+            db,
+            action="withdraw_application",
+            subject_type="job",
+            subject_id=str(job_id),
+            outcome="success",
+            actor_id=actor.id,
+            detail={"application_id": str(updated.id), "job_id": str(job_id)},
+        )
+        return ApplicationOut(
+            id=updated.id,
+            job_id=updated.job_id,
+            applicant_id=updated.applicant_id,
+            message=updated.message,
+            proposed_price=float(updated.proposed_price) if updated.proposed_price is not None else None,
+            status=updated.status,
+            applicant_display_name=actor.display_name,
+            applicant_avatar_url=actor.avatar_url,
+            applicant_username=actor.username,
+            applicant_concordium_verified=actor.concordium_verified,
+            created_at=updated.created_at,
+        )
 
     # -- Helpers ------------------------------------------------------------
 

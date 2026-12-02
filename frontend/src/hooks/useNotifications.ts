@@ -39,6 +39,26 @@ export function useMarkNotificationRead() {
   })
 }
 
+export function useMarkAllNotificationsRead() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => notificationService.markAllRead(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.all })
+    },
+  })
+}
+
+export function useDeleteNotification() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => notificationService.deleteNotification(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.all })
+    },
+  })
+}
+
 export function useSubscribePush() {
   const queryClient = useQueryClient()
   return useMutation({

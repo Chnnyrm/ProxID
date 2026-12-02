@@ -12,7 +12,6 @@
  */
 
 import {
-  Briefcase,
   Check,
   ChevronRight,
   Clock,
@@ -20,14 +19,11 @@ import {
   MapPin,
   Share2,
   ShieldCheck,
-  Sparkles,
-  User as UserIcon,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { EmptyState } from '@/components/EmptyState'
-import { ErrorState } from '@/components/ErrorState'
 import { TradespersonIllustration } from '@/components/illustrations/CartoonIllustrations'
 import { ListingSlideshow } from '@/components/ListingSlideshow'
 import { SafeImage } from '@/components/SafeImage'
@@ -38,7 +34,7 @@ import { useLightboxStore } from '@/store/lightboxStore'
 
 export function PublicProfilePage() {
   const { username } = useParams<{ username: string }>()
-  const { data: profile, isLoading, isError, refetch } = usePublicProfile(username)
+  const { data: profile, isLoading, isError } = usePublicProfile(username)
   const openLightbox = useLightboxStore((state) => state.openLightbox)
   const [copied, setCopied] = useState(false)
 

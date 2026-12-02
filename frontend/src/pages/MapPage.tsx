@@ -12,7 +12,7 @@
  * - 100% ASCII.
  */
 
-import { Crosshair, MapPin, RefreshCw } from 'lucide-react'
+import { Crosshair, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 

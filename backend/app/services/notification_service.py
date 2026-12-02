@@ -62,6 +62,23 @@ async def mark_notification_read(
     return await notification_crud.mark_as_read(db, notification_id, user_id)
 
 
+async def mark_all_notifications_read(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+) -> int:
+    """Mark all user notifications as read and return updated count."""
+    return await notification_crud.mark_all_as_read(db, user_id)
+
+
+async def delete_notification(
+    db: AsyncSession,
+    notification_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> bool:
+    """Delete a notification belonging to the caller."""
+    return await notification_crud.delete_for_user(db, notification_id, user_id)
+
+
 async def dispatch_notification(
     db: AsyncSession,
     settings: Settings,

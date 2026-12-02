@@ -16,24 +16,28 @@
 
 import {
   ArrowLeft,
-  Calendar,
   Check,
-  CheckCircle,
   ChevronRight,
   Clock,
-  ExternalLink,
   MapPin,
   MessageCircle,
+  Pencil,
   ShieldCheck,
+  Trash2,
   User,
+  X,
+  XCircle,
   Zap,
 } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
+import { CategorySelect } from '@/components/CategorySelect'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { HeroGallery } from '@/components/HeroGallery'
+import { ImageMultiUpload } from '@/components/ImageMultiUpload'
 import { HouseIllustration } from '@/components/illustrations/CartoonIllustrations'
 import { SafeImage } from '@/components/SafeImage'
 import { VerifiedBadge } from '@/components/VerifiedBadge'
@@ -42,16 +46,31 @@ import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { JobDetailSkeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
-import { useAppliedJobIds, useApplyJob, useChangeJobStatus, useJob, useSendMessage } from '@/hooks/useJobs'
+import {
+  useAppliedJobIds,
+  useApplyJob,
+  useCloseJob,
+  useDeleteJob,
+  useJob,
+  useSendMessage,
+  useUpdateJob,
+  useWithdrawApplication,
+} from '@/hooks/useJobs'
 import { distance, money, statusLabel, timeAgo } from '@/lib/format'
 import { useLightboxStore } from '@/store/lightboxStore'
+import { useUndoStore } from '@/store/undoStore'
 
 export function JobDetailPage() {
   const { jobId } = useParams<{ jobId: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const { user, isSignedIn } = useAuth()
   const jobQuery = useJob(jobId)
-  const changeStatus = useChangeJobStatus(jobId ?? '')
+  const updateJob = useUpdateJob(jobId ?? '')
+  const closeJob = useCloseJob()
+  const deleteJob = useDeleteJob()
+  const withdrawApp = useWithdrawApplication()
+  const showUndo = useUndoStore((state) => state.showNotice)
   const sendMessage = useSendMessage(jobId ?? '')
   const applyJob = useApplyJob()
   const appliedQuery = useAppliedJobIds(isSignedIn)
@@ -61,6 +80,28 @@ export function JobDetailPage() {
   const [applyMessage, setApplyMessage] = useState('')
   const [showApplyBox, setShowApplyBox] = useState(false)
   const [justApplied, setJustApplied] = useState(false)
+  const [isEditing, setIsEditing] = useState(searchParams.get('edit') === '1')
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [confirmWithdrawOpen, setConfirmWithdrawOpen] = useState(false)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDesc, setEditDesc] = useState('')
+  const [editPrice, setEditPrice] = useState('')
+  const [editCatId, setEditCatId] = useState('')
+  const [editImages, setEditImages] = useState<string[]>([])
+  const [editError, setEditError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const current = jobQuery.data
+    if (!current) return
+    setEditTitle(current.title)
+    setEditDesc(current.description || '')
+    setEditPrice(String(current.price))
+    setEditCatId(current.category_id || '')
+    const imgs = current.image_urls && current.image_urls.length > 0
+      ? current.image_urls
+      : (current.image_url ? [current.image_url] : [])
+    setEditImages(imgs)
+  }, [jobQuery.data])
 
   if (jobQuery.isLoading) {
     return (
@@ -220,13 +261,23 @@ export function JobDetailPage() {
             isSignedIn ? (
               job.status === 'open' ? (
                 isApplied ? (
-                  <span
-                    data-testid="detail-applied-badge"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-sunken px-4 py-2 text-xs font-mono font-bold text-muted cursor-not-allowed"
-                  >
-                    <Check size={14} className="text-muted" />
-                    <span>Applied for this job</span>
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      data-testid="detail-applied-badge"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-sunken px-4 py-2 text-xs font-mono font-bold text-muted"
+                    >
+                      <Check size={14} className="text-muted" />
+                      <span>Applied for this job</span>
+                    </span>
+                    <Button
+                      size="sm"
+                      intent="secondary"
+                      data-testid="detail-withdraw-btn"
+                      onClick={() => setConfirmWithdrawOpen(true)}
+                    >
+                      Withdraw Application
+                    </Button>
+                  </div>
                 ) : (
                   <Button
                     size="md"
@@ -262,8 +313,184 @@ export function JobDetailPage() {
               </Button>
             </Link>
           ) : null}
+
+          {isClient && job.status !== 'completed' && job.status !== 'cancelled' && !job.x402_tx_hash && (
+            <Button
+              size="sm"
+              intent="secondary"
+              data-testid="job-detail-edit-btn"
+              onClick={() => setIsEditing((v) => !v)}
+            >
+              <Pencil size={13} className="mr-1" />
+              {isEditing ? 'Close Editor' : 'Edit Job'}
+            </Button>
+          )}
+          {isClient && job.status !== 'completed' && job.status !== 'cancelled' && (
+            <Button
+              size="sm"
+              intent="secondary"
+              data-testid="job-detail-close-btn"
+              disabled={closeJob.isPending}
+              onClick={() => void closeJob.mutateAsync(job.id).then(() => jobQuery.refetch())}
+            >
+              <XCircle size={13} className="mr-1" />
+              Close Job
+            </Button>
+          )}
+          {isClient && !job.x402_tx_hash && job.status !== 'in_progress' && job.status !== 'completed' && (
+            <Button
+              size="sm"
+              intent="danger"
+              data-testid="job-detail-delete-btn"
+              onClick={() => setConfirmDeleteOpen(true)}
+            >
+              <Trash2 size={13} className="mr-1" />
+              Delete Job
+            </Button>
+          )}
         </div>
       </div>
+
+      {isClient && isEditing && job.status !== 'completed' && job.status !== 'cancelled' && (
+        <Card data-testid="job-detail-edit-form" className="border-structural">
+          <CardHeader title="Edit Job Posting" hint="Update title, description, price, category, or photos." />
+          <CardBody>
+            <form
+              className="space-y-4"
+              onSubmit={async (e) => {
+                e.preventDefault()
+                setEditError(null)
+                const numPrice = parseFloat(editPrice)
+                if (!editTitle.trim() || Number.isNaN(numPrice) || numPrice <= 0) {
+                  setEditError('Provide a valid title and positive budget.')
+                  return
+                }
+                try {
+                  await updateJob.mutateAsync({
+                    title: editTitle.trim(),
+                    description: editDesc.trim(),
+                    price: numPrice,
+                    category_id: editCatId || null,
+                    image_urls: editImages,
+                    image_url: editImages[0] ?? null,
+                  })
+                  setIsEditing(false)
+                  if (searchParams.has('edit')) {
+                    searchParams.delete('edit')
+                    setSearchParams(searchParams, { replace: true })
+                  }
+                  void jobQuery.refetch()
+                } catch (err) {
+                  setEditError(err instanceof Error ? err.message : 'Failed to update job.')
+                }
+              }}
+            >
+              {editError && (
+                <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-700">
+                  {editError}
+                </div>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                    Title
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                    Budget (NGN)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={editPrice}
+                    onChange={(e) => setEditPrice(e.target.value)}
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
+                  />
+                </div>
+                <div>
+                  <CategorySelect value={editCatId} onChange={setEditCatId} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={editDesc}
+                    onChange={(e) => setEditDesc(e.target.value)}
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+                    Job Photos
+                  </label>
+                  <ImageMultiUpload
+                    value={editImages}
+                    onChange={setEditImages}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" intent="secondary" size="sm" onClick={() => setIsEditing(false)}>
+                  <X size={13} className="mr-1" />
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={updateJob.isPending}>
+                  {updateJob.isPending ? 'Saving...' : 'Save Changes'}
+                </Button>
+              </div>
+            </form>
+          </CardBody>
+        </Card>
+      )}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title={`Delete "${job.title}"?`}
+        description={`Permanently delete job "${job.title}" and all attached pending applications?`}
+        confirmLabel="Delete job"
+        loading={deleteJob.isPending}
+        onConfirm={() => {
+          void deleteJob.mutateAsync(job.id).then(() => {
+            setConfirmDeleteOpen(false)
+            showUndo(`Deleted job "${job.title}".`)
+            navigate('/jobs')
+          })
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmWithdrawOpen}
+        onOpenChange={setConfirmWithdrawOpen}
+        title="Withdraw application?"
+        description={`Withdraw your application from "${job.title}"?`}
+        confirmLabel="Withdraw"
+        loading={withdrawApp.isPending}
+        onConfirm={() => {
+          void withdrawApp.mutateAsync(job.id).then(() => {
+            setJustApplied(false)
+            setConfirmWithdrawOpen(false)
+            showUndo(`Withdrew application from "${job.title}".`, () =>
+              applyJob.mutateAsync({ jobId: job.id, proposedPrice: job.price }).then(() => {
+                setJustApplied(true)
+              }),
+            )
+            void jobQuery.refetch()
+          })
+        }}
+      />
 
       {/* Inline Application Box if provider clicked Apply */}
       {showApplyBox && !isClient && !isApplied ? (
