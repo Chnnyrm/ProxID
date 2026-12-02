@@ -402,7 +402,7 @@ export function ProvidersPage() {
                     : 'border border-line bg-surface text-muted hover:text-ink'
                 }`}
               >
-                {choice === 0 ? 'Any' : choice < 1 ? `${choice * 1000} m` : `${choice} km`}
+                {choice < 1 ? `${choice * 1000} m` : `${choice} km`}
               </button>
             ))}
           </div>

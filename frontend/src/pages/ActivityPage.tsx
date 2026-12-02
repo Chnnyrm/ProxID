@@ -96,7 +96,7 @@ export function ActivityPage() {
 
         <div className="flex items-center gap-3">
           <Button
-            variant="outline"
+            intent="secondary"
             size="sm"
             onClick={() => void refetch()}
             disabled={isFetching}

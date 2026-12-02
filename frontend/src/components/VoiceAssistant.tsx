@@ -10,7 +10,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Mic, Loader2 } from 'lucide-react'
+import { Mic } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import {
   motion,
@@ -44,8 +44,8 @@ function TrailBlob({
 }) {
   const lx = useSpring(dragX, { stiffness, damping: 20, mass: 0.9 })
   const ly = useSpring(dragY, { stiffness, damping: 20, mass: 0.9 })
-  const x = useTransform([lx, dragX] as const, ([a, b]: number[]) => a - b)
-  const y = useTransform([ly, dragY] as const, ([a, b]: number[]) => a - b)
+  const x = useTransform([lx, dragX] as const, ([a = 0, b = 0]: number[]) => a - b)
+  const y = useTransform([ly, dragY] as const, ([a = 0, b = 0]: number[]) => a - b)
   return (
     <motion.span
       aria-hidden="true"
@@ -69,23 +69,23 @@ export default function VoiceAssistant() {
   const dragY = useMotionValue(0)
   const massX = useSpring(dragX, { stiffness: 340, damping: 15, mass: 0.7 })
   const massY = useSpring(dragY, { stiffness: 340, damping: 15, mass: 0.7 })
-  const pullX = useTransform([massX, dragX] as const, ([m, d]: number[]) => m - d)
-  const pullY = useTransform([massY, dragY] as const, ([m, d]: number[]) => m - d)
-  const pullAmount = useTransform([pullX, pullY] as const, ([x, y]: number[]) =>
+  const pullX = useTransform([massX, dragX] as const, ([m = 0, d = 0]: number[]) => m - d)
+  const pullY = useTransform([massY, dragY] as const, ([m = 0, d = 0]: number[]) => m - d)
+  const pullAmount = useTransform([pullX, pullY] as const, ([x = 0, y = 0]: number[]) =>
     Math.min(1, Math.hypot(x, y) / MAX_PULL),
   )
 
   const lastAngleRef = useRef(0)
-  const pullAngle = useTransform([pullX, pullY] as const, ([x, y]: number[]) => {
+  const pullAngle = useTransform([pullX, pullY] as const, ([x = 0, y = 0]: number[]) => {
     if (Math.hypot(x, y) > 1) lastAngleRef.current = (Math.atan2(y, x) * 180) / Math.PI
     return lastAngleRef.current
   })
   const stretchX = useTransform(pullAmount, (a: number) => 1 + a * 0.8)
   const stretchY = useTransform(pullAmount, (a: number) => 1 - a * 0.34)
-  const bodyX = useTransform([pullAmount, pullAngle] as const, ([a, deg]: number[]) =>
+  const bodyX = useTransform([pullAmount, pullAngle] as const, ([a = 0, deg = 0]: number[]) =>
     Math.cos((deg * Math.PI) / 180) * a * 0.8 * BUTTON_RADIUS,
   )
-  const bodyY = useTransform([pullAmount, pullAngle] as const, ([a, deg]: number[]) =>
+  const bodyY = useTransform([pullAmount, pullAngle] as const, ([a = 0, deg = 0]: number[]) =>
     Math.sin((deg * Math.PI) / 180) * a * 0.8 * BUTTON_RADIUS,
   )
   const squash = useAnimationControls()

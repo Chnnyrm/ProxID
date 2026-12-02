@@ -39,11 +39,13 @@ export const authService = {
   updateProfile: (data: {
     display_name?: string
     username?: string
-    bio?: string
-    avatar_url?: string
-    neighbourhood?: string
+    bio?: string | null
+    avatar_url?: string | null
+    neighbourhood?: string | null
+    concordium_address?: string | null
     latitude?: number
     longitude?: number
+    onboarded?: boolean
   }) => api.patch<Me>('/users/me', data),
 
   /** Upload media asset (such as an avatar) to Cloudinary. */

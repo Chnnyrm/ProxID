@@ -7,27 +7,19 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
-  Briefcase,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
   MessageSquare,
-  Search,
   ShieldCheck,
   User,
-  Wrench,
 } from 'lucide-react'
 
 import { EmptyState } from '@/components/EmptyState'
-import { VerifiedBadge } from '@/components/VerifiedBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardBody, CardHeader } from '@/components/ui/card'
+import { Card, CardBody } from '@/components/ui/card'
 import { CardSkeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { useMyJobs } from '@/hooks/useJobs'
 import { money, statusLabel, timeAgo } from '@/lib/format'
-import type { Job } from '@/types/api'
 
 export function MessagesPage() {
   const { isSignedIn, user } = useAuth()
@@ -151,10 +143,14 @@ export function MessagesPage() {
                         <User size={13} className="text-muted" />
                         <span>With: {otherPartyName}</span>
                         {isClient && job.provider_concordium_verified && (
-                          <ShieldCheck size={14} className="text-accent fill-accent/20" title="Verified Human" />
+                          <span title="Verified Human">
+                            <ShieldCheck size={14} className="text-accent fill-accent/20" />
+                          </span>
                         )}
                         {!isClient && job.client_concordium_verified && (
-                          <ShieldCheck size={14} className="text-accent fill-accent/20" title="Verified Human" />
+                          <span title="Verified Human">
+                            <ShieldCheck size={14} className="text-accent fill-accent/20" />
+                          </span>
                         )}
                       </div>
                       <span>&bull;</span>

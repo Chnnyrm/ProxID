@@ -21,18 +21,12 @@
 
 import {
   ArrowRight,
-  ArrowUp,
-  BadgeCheck,
-  Bell,
-  Bot,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Cpu,
   ExternalLink,
-  HelpCircle,
   Loader2,
-  MapPin,
   Mic,
   MicOff,
   Radio,
@@ -43,25 +37,23 @@ import {
   Sparkles,
   Terminal,
   Wrench,
-  XCircle,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
-import { Button } from '@/components/ui/button'
 import { AgentCharacterIllustration } from '@/components/illustrations/CartoonIllustrations'
 import { AgentCardVerification } from '@/components/AgentCardVerification'
 import { ConcordiumVerifyButton } from '@/components/ConcordiumVerifyButton'
 import { useAuth } from '@/hooks/useAuth'
 import {
-  useAgentActivity,
   useAgentCard,
   useAgentConversation,
   useAgentIdentity,
-  useAgentTools,
   useRegisterApex,
+  useRegisterMyAgent,
   useRegistryAgents,
   useRunAgent,
+  useUpdateAgentCard,
 } from '@/hooks/useAgent'
 import { subscribeToPushNotifications } from '@/lib/push'
 import { useLocationStore } from '@/store/locationStore'
@@ -100,11 +92,16 @@ export function AgentPage() {
   const { isSignedIn, isLoading, user } = useAuth()
   const [showRegistryModal, setShowRegistryModal] = useState(false)
   const [inspectedAgent, setInspectedAgent] = useState<'proxidai' | 'apex'>('proxidai')
-  const tools = useAgentTools()
   const card = useAgentCard(isSignedIn)
   const identity = useAgentIdentity(isSignedIn)
   const registryAgents = useRegistryAgents()
   const registerApex = useRegisterApex()
+  const updateMyCard = useUpdateAgentCard()
+  const registerMyAgent = useRegisterMyAgent()
+  const [cardNameDraft, setCardNameDraft] = useState('')
+  const [cardDescDraft, setCardDescDraft] = useState('')
+  const [cardUrlDraft, setCardUrlDraft] = useState('')
+  const [cardSaveMsg, setCardSaveMsg] = useState<string | null>(null)
   const conversation = useAgentConversation(isSignedIn)
   const runAgent = useRunAgent()
   const setCoordinates = useLocationStore((state) => state.setCoordinates)
@@ -114,10 +111,6 @@ export function AgentPage() {
   const [isListening, setIsListening] = useState(false)
   const [speechInterim, setSpeechInterim] = useState('')
   const [workingStatus, setWorkingStatus] = useState<string | null>(null)
-  const [showCardDetails, setShowCardDetails] = useState(false)
-  const [showPushPrompt, setShowPushPrompt] = useState(false)
-  const [pushPromptBusy, setPushPromptBusy] = useState(false)
-  const [pushPromptSuccess, setPushPromptSuccess] = useState(false)
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({})
   const [workingTasks, setWorkingTasks] = useState<{ id: string; label: string; status: 'pending' | 'active' | 'done' }[]>([])
   const taskTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -265,13 +258,15 @@ export function AgentPage() {
                   const notifActions: any[] = []
                   if (data.actions && data.actions.length > 0) {
                     const firstAct = data.actions[0]
-                    const actTarget = firstAct.target || firstAct.label || ''
-                    notifActions.push({
-                      action: firstAct.kind === 'navigate' ? 'nav:' + actTarget : 'ask:' + actTarget,
-                      title: String(firstAct.label || 'View').slice(0, 24),
-                      link: firstAct.kind === 'navigate' ? actTarget : `/agent?ask=${encodeURIComponent(actTarget)}`,
-                      command: firstAct.kind === 'prompt' ? actTarget : '',
-                    })
+                    if (firstAct) {
+                      const actTarget = firstAct.target || firstAct.label || ''
+                      notifActions.push({
+                        action: firstAct.kind === 'navigate' ? 'nav:' + actTarget : 'ask:' + actTarget,
+                        title: String(firstAct.label || 'View').slice(0, 24),
+                        link: firstAct.kind === 'navigate' ? actTarget : `/agent?ask=${encodeURIComponent(actTarget)}`,
+                        command: firstAct.kind === 'prompt' ? actTarget : '',
+                      })
+                    }
                   }
                   notifActions.push({
                     action: 'reply',
@@ -325,39 +320,6 @@ export function AgentPage() {
     },
     [runAgent, setCoordinates, stopListening],
   )
-
-  // Check notification permission on mount for in-context push prompt
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return
-    if (Notification.permission === 'default') {
-      const dismissed = localStorage.getItem('proxid_agent_push_prompt_dismissed')
-      if (!dismissed) {
-        setShowPushPrompt(true)
-      }
-    }
-  }, [])
-
-  const handleEnableNotifications = async () => {
-    setPushPromptBusy(true)
-    try {
-      const ok = await subscribeToPushNotifications()
-      if (ok) {
-        setPushPromptSuccess(true)
-        setTimeout(() => {
-          setShowPushPrompt(false)
-        }, 2000)
-      } else {
-        setShowPushPrompt(false)
-      }
-    } finally {
-      setPushPromptBusy(false)
-    }
-  }
-
-  const handleDismissPushPrompt = () => {
-    localStorage.setItem('proxid_agent_push_prompt_dismissed', '1')
-    setShowPushPrompt(false)
-  }
 
   // Start speech recognition
   const startListening = useCallback(() => {
@@ -750,6 +712,88 @@ export function AgentPage() {
               )}
             </div>
           )}
+
+          {isSignedIn && card.data && (
+            <div
+              data-testid="agent-card-editor"
+              className="rounded-xl border border-line bg-surface p-3.5 text-xs space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-ink">Your Agent Card Metadata</div>
+                  <div className="font-mono text-[11px] text-muted">
+                    {card.data.card.name} - {card.data.registered ? `Registered (#${card.data.agent_id})` : 'Pending on-chain registration'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={registerMyAgent.isPending}
+                  onClick={() => {
+                    setCardSaveMsg(null)
+                    void registerMyAgent
+                      .mutateAsync()
+                      .then((res) => setCardSaveMsg(`Registered token: ${res.agent_id}`))
+                      .catch((err) => setCardSaveMsg(err instanceof Error ? err.message : 'Re-registration unavailable'))
+                  }}
+                  data-testid="re-register-agent-btn"
+                  className="rounded-lg border border-structural bg-ink px-2.5 py-1 text-[11px] font-mono font-bold text-page hover:opacity-90 disabled:opacity-50"
+                >
+                  {registerMyAgent.isPending ? 'Registering...' : 'Re-register on CIS-8004'}
+                </button>
+              </div>
+              <form
+                className="grid gap-2 sm:grid-cols-3"
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  setCardSaveMsg(null)
+                  try {
+                    await updateMyCard.mutateAsync({
+                      name: (cardNameDraft || card.data?.card.name || '').trim() || undefined,
+                      description: (cardDescDraft || card.data?.card.description || '').trim() || undefined,
+                      card_url: cardUrlDraft.trim() || undefined,
+                    })
+                    setCardSaveMsg('Agent card metadata saved.')
+                  } catch (err) {
+                    setCardSaveMsg(err instanceof Error ? err.message : 'Failed to save card metadata.')
+                  }
+                }}
+              >
+                <input
+                  type="text"
+                  placeholder={card.data.card.name}
+                  value={cardNameDraft}
+                  onChange={(e) => setCardNameDraft(e.target.value)}
+                  className="rounded-lg border border-line bg-page px-2.5 py-1.5 text-xs text-ink"
+                />
+                <input
+                  type="text"
+                  placeholder={card.data.card.description}
+                  value={cardDescDraft}
+                  onChange={(e) => setCardDescDraft(e.target.value)}
+                  className="rounded-lg border border-line bg-page px-2.5 py-1.5 text-xs text-ink"
+                />
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="Card URL (optional)"
+                    value={cardUrlDraft}
+                    onChange={(e) => setCardUrlDraft(e.target.value)}
+                    className="flex-1 min-w-0 rounded-lg border border-line bg-page px-2.5 py-1.5 text-xs text-ink"
+                  />
+                  <button
+                    type="submit"
+                    disabled={updateMyCard.isPending}
+                    className="rounded-lg border border-line bg-sunken px-2.5 py-1.5 font-mono text-[11px] font-bold text-ink hover:bg-page"
+                  >
+                    Save
+                  </button>
+                </div>
+              </form>
+              {cardSaveMsg && (
+                <p className="font-mono text-[11px] text-ink">{cardSaveMsg}</p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -855,7 +899,7 @@ export function AgentPage() {
                               <p className="text-muted text-xs leading-snug">{st.summary}</p>
 
                               {/* On-Chain Payment & Attributable Consent Proof */}
-                              {Boolean(st.result?.tx_hash) && (
+                              {Boolean(st.result?.tx_hash) && st.result && (
                                 <div className="rounded-xl border border-accent/40 bg-accent/5 p-2.5 space-y-1.5 shadow-xs">
                                   <div className="flex items-center justify-between text-[11px]">
                                     <span className="font-semibold text-ink flex items-center gap-1.5">
@@ -880,7 +924,7 @@ export function AgentPage() {
                                       <ExternalLink size={11} aria-hidden="true" />
                                     </a>
                                   </div>
-                                  {Boolean(st.result?.consent_record) && (
+                                  {Boolean(st.result.consent_record) && (
                                     <div className="pt-1.5 border-t border-line/50 space-y-1 text-[10px] font-mono text-muted">
                                       <div>
                                         <span className="text-ink font-semibold">Verified Account:</span>{' '}

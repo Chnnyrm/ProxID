@@ -14,7 +14,6 @@
 
 import 'leaflet/dist/leaflet.css'
 
-import L from 'leaflet'
 import { useEffect, useMemo, useState } from 'react'
 import { Circle, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 
@@ -61,8 +60,9 @@ function destackPoints(rawPoints: MapPoint[]): MapPoint[] {
 
   const result: MapPoint[] = []
   for (const group of coordMap.values()) {
-    if (group.length === 1) {
-      result.push(group[0])
+    const single = group[0]
+    if (group.length === 1 && single) {
+      result.push(single)
     } else {
       const radiusDeg = 0.0016
       group.forEach((pt, idx) => {
@@ -155,12 +155,12 @@ function MapMarkersAndClusters({
     const individuals: MapPoint[] = []
 
     for (const [key, group] of grid.entries()) {
-      if (group.length === 1) {
-        individuals.push(group[0])
+      const single = group[0]
+      if (group.length === 1 && single) {
+        individuals.push(single)
       } else {
         const avgLat = group.reduce((sum, p) => sum + p.latitude, 0) / group.length
         const avgLng = group.reduce((sum, p) => sum + p.longitude, 0) / group.length
-        const anyInside = group.some((p) => p.isInsideRadius)
         const allJobs = group.every((p) => p.kind === 'job')
         clusterList.push({
           id: `cluster-${key}`,

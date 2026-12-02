@@ -8,17 +8,12 @@ import {
   Camera,
   Check,
   CheckCircle2,
-  Clock,
   Edit2,
   ExternalLink,
-  Image as ImageIcon,
   LogOut,
   MapPin,
-  Plus,
   QrCode,
-  Shield,
   ShieldCheck,
-  Sparkles,
   Upload,
   User,
   X,
@@ -45,7 +40,7 @@ import { ProfileSkeleton, TextSkeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { useMyJobs } from '@/hooks/useJobs'
 import { useApproveVerification, useMyVerification, useRequestVerification } from '@/hooks/useVerification'
-import { money, statusLabel, timeAgo } from '@/lib/format'
+import { money, statusLabel } from '@/lib/format'
 import { useLightboxStore } from '@/store/lightboxStore'
 
 export const CONCORDIUM_WALLET_URLS = {
@@ -453,9 +448,6 @@ export function ProfilePage() {
       </div>
     )
   }
-
-  const attempt = approvalState(request.data, verification.data)
-  const latest = request.data ?? verification.data ?? null
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-5">
@@ -1096,13 +1088,4 @@ export function ProfilePage() {
       />
     </div>
   )
-}
-
-function approvalState(
-  requested: { nonce: string; status: string } | null | undefined,
-  existing: { nonce: string; status: string } | null | undefined,
-): { nonce: string | null; status: string } | null {
-  const source = requested ?? existing
-  if (!source) return null
-  return { nonce: source.status === 'pending' ? source.nonce : null, status: source.status }
 }

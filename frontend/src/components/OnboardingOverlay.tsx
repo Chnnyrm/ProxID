@@ -13,8 +13,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, BookOpen, Sparkles, X, Zap } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { ArrowLeft, ArrowRight, BookOpen, X, Zap } from 'lucide-react'
 
 import { AgentCharacterIllustration } from '@/components/illustrations/CartoonIllustrations'
 import { useAuthStore } from '@/store/authStore'
@@ -140,7 +140,7 @@ export function OnboardingOverlay() {
 
   // Find and measure target element with scroll and visibility verification
   const measureTarget = useCallback(() => {
-    if (showChoice || !open || tourType !== 'quick') {
+    if (showChoice || !open || tourType !== 'quick' || !activeStep) {
       setTargetRect(null)
       return
     }
@@ -172,7 +172,7 @@ export function OnboardingOverlay() {
 
   // Handle route navigation when step changes
   useEffect(() => {
-    if (!open || showChoice || tourType !== 'quick') return
+    if (!open || showChoice || tourType !== 'quick' || !activeStep) return
 
     if (location.pathname !== activeStep.route) {
       navigate(activeStep.route)
@@ -474,17 +474,17 @@ export function OnboardingOverlay() {
               </span>
               <span className="h-1 w-1 rounded-full bg-accent" />
               <span className="font-mono text-[10px] uppercase tracking-wider text-ink font-semibold">
-                {activeStep.title}
+                {activeStep?.title}
               </span>
             </div>
 
             {/* Story Scenario & Explanation */}
             <div className="mt-2.5 space-y-1">
               <p className="text-sm font-bold text-ink leading-snug">
-                &ldquo;{activeStep.story}&rdquo;
+                &ldquo;{activeStep?.story}&rdquo;
               </p>
               <p className="text-xs text-muted leading-relaxed">
-                {activeStep.lesson}
+                {activeStep?.lesson}
               </p>
             </div>
 

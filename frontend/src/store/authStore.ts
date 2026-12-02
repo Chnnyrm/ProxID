@@ -27,9 +27,11 @@ interface AuthState {
   demoLogin: () => Promise<boolean>
   updateProfile: (data: {
     display_name?: string
-    bio?: string
-    avatar_url?: string
-    neighbourhood?: string
+    username?: string
+    bio?: string | null
+    avatar_url?: string | null
+    neighbourhood?: string | null
+    concordium_address?: string | null
     latitude?: number
     longitude?: number
     onboarded?: boolean

@@ -120,6 +120,90 @@ export function useCreateListing() {
   })
 }
 
+/** Update an owned service listing. */
+export function useUpdateListing() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      serviceId,
+      data,
+    }: {
+      serviceId: string
+      data: Parameters<typeof providerService.updateListing>[1]
+    }) => providerService.updateListing(serviceId, data),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['services', 'detail', updated.id], updated)
+      void queryClient.invalidateQueries({ queryKey: ['services', 'mine'] })
+      void queryClient.invalidateQueries({ queryKey: ['listings'] })
+      void queryClient.invalidateQueries({ queryKey: ['providers'] })
+    },
+  })
+}
+
+/** Pause or resume an owned service listing. */
+export function useToggleListingActive() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ serviceId, isActive }: { serviceId: string; isActive: boolean }) =>
+      isActive ? providerService.resumeListing(serviceId) : providerService.pauseListing(serviceId),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['services', 'detail', updated.id], updated)
+      void queryClient.invalidateQueries({ queryKey: ['services', 'mine'] })
+      void queryClient.invalidateQueries({ queryKey: ['listings'] })
+    },
+  })
+}
+
+/** Soft-delete an owned service listing (past receipts continue resolving). */
+export function useDeleteListing() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (serviceId: string) => providerService.deleteListing(serviceId),
+    onSuccess: (deleted) => {
+      queryClient.setQueryData(['services', 'detail', deleted.id], deleted)
+      void queryClient.invalidateQueries({ queryKey: ['services', 'mine'] })
+      void queryClient.invalidateQueries({ queryKey: ['listings'] })
+      void queryClient.invalidateQueries({ queryKey: ['providers'] })
+    },
+  })
+}
+
+/** Restore a soft-deleted service listing. */
+export function useRestoreListing() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (serviceId: string) => providerService.restoreListing(serviceId),
+    onSuccess: (restored) => {
+      queryClient.setQueryData(['services', 'detail', restored.id], restored)
+      void queryClient.invalidateQueries({ queryKey: ['services', 'mine'] })
+      void queryClient.invalidateQueries({ queryKey: ['listings'] })
+    },
+  })
+}
+
+/** Rename a user-created category. */
+export function useRenameCategory() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ categoryId, name, description }: { categoryId: string; name: string; description?: string }) =>
+      providerService.renameCategory(categoryId, name, description),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: providerKeys.categories })
+    },
+  })
+}
+
+/** Delete an unused user-created category. */
+export function useDeleteCategory() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (categoryId: string) => providerService.deleteCategory(categoryId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: providerKeys.categories })
+    },
+  })
+}
+
 /** Prefetch nearby providers/services. */
 export function usePrefetchServices() {
   const queryClient = useQueryClient()

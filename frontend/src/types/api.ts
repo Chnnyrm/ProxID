@@ -97,6 +97,7 @@ export interface Category {
   name: string
   slug: string
   description: string | null
+  created_by_id?: string | null
 }
 
 export interface ProviderService {
@@ -109,6 +110,8 @@ export interface ProviderService {
 
 export interface Provider extends User {
   distance_km: number | null
+  latitude?: number | null
+  longitude?: number | null
   completed_jobs: number
   average_rating: number | null
   rating_count: number
@@ -132,6 +135,8 @@ export interface ServiceListing {
   image_url: string | null
   image_urls?: string[]
   is_active: boolean
+  is_deleted?: boolean
+  deleted_at?: string | null
   distance_km: number | null
   provider_display_name: string | null
   provider_avatar_url: string | null
@@ -189,6 +194,7 @@ export interface JobMessage {
   body: string
   sender_display_name: string | null
   is_demo: boolean
+  edited_at?: string | null
   created_at: string
 }
 
@@ -271,7 +277,7 @@ export interface NotificationItem {
   link?: string | null
   type: string
   tag?: string | null
-  actions?: Array<{ action: string; title: string }> | null
+  actions?: Array<{ action: string; title: string; job_id?: string }> | null
   is_read: boolean
   push_sent: boolean
   created_at: string
@@ -290,7 +296,11 @@ export interface AgentCardCheck {
 }
 
 export interface AgentCard {
-  card: Record<string, unknown>
+  card: {
+    name?: string
+    description?: string
+    [key: string]: unknown
+  }
   registered: boolean
   agent_id: string | null
   agent_verified: boolean

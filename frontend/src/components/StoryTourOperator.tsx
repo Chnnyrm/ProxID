@@ -15,16 +15,15 @@
  * - Restores person to /services at end; never runs for signed-out visitors.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeft,
   ArrowRight,
   Gauge,
   Pause,
   Play,
-  SkipForward,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -66,7 +65,7 @@ export function StoryTourOperator() {
   const [isWaitingForElement, setIsWaitingForElement] = useState<boolean>(false)
   const [skippedNotice, setSkippedNotice] = useState<string | null>(null)
 
-  const currentBeat: StoryBeat = STORY_BEATS[storyBeat] ?? STORY_BEATS[0]
+  const currentBeat: StoryBeat = STORY_BEATS[storyBeat] ?? STORY_BEATS[0]!
   const currentStep: ScriptedStep | undefined =
     storyStep >= 0 && currentBeat.steps ? currentBeat.steps[storyStep] : undefined
 
@@ -136,7 +135,7 @@ export function StoryTourOperator() {
     } else if (storyBeat > 0) {
       const prevBeat = STORY_BEATS[storyBeat - 1]
       setStoryBeat(storyBeat - 1)
-      setStoryStep(prevBeat.steps.length > 0 ? prevBeat.steps.length - 1 : -1)
+      setStoryStep(prevBeat && prevBeat.steps.length > 0 ? prevBeat.steps.length - 1 : -1)
     }
   }, [storyStep, storyBeat, setStoryStep, setStoryBeat])
 

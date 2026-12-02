@@ -25,6 +25,12 @@ export const notificationService = {
   markNotificationRead: (id: string) =>
     api.patch<void>(`/notifications/${id}/read`),
 
+  markAllRead: () =>
+    api.post<{ updated: number }>('/notifications/mark-all-read'),
+
+  deleteNotification: (id: string) =>
+    api.delete<{ deleted_id: string }>(`/notifications/${id}`),
+
   triggerTestNotification: (payload: {
     title: string
     message: string
