@@ -33,6 +33,18 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
 import { useAnchorPendingAudit, useAuditTrail } from '@/hooks/useAudit'
 
+export function asAuditString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value : null
+}
+
+export function asRedactedDigest(value: unknown): string | null {
+  if (value && typeof value === 'object' && 'text_digest' in value) {
+    const digest = (value as { text_digest?: unknown }).text_digest
+    if (typeof digest === 'string' && digest.length > 0) return digest
+  }
+  return null
+}
+
 export function ActivityPage() {
   const { isSignedIn } = useAuth()
   const { data, isLoading, isFetching, error: queryError, refetch } = useAuditTrail(50, 0)
@@ -210,9 +222,13 @@ export function ActivityPage() {
         ) : data && data.records.length > 0 ? (
           <div className="divide-y divide-line overflow-x-auto">
             {data.records.map((rec) => {
-              const verifiedAcc = rec.verified_account
-              const consentHash = rec.consent_hash
-              const paymentTx = rec.payment_tx_hash
+              const verifiedAcc = asAuditString(rec.verified_account)
+              const consentHash = asAuditString(rec.consent_hash)
+              const consentDigest = asRedactedDigest(rec.consent_hash)
+              const paymentTx = asAuditString(rec.payment_tx_hash)
+              const paymentDigest = asRedactedDigest(rec.payment_tx_hash)
+              const payloadHash = asAuditString(rec.payload_hash) ?? ''
+              const anchorTx = asAuditString(rec.anchor_tx_hash)
               return (
                 <div
                   key={rec.id}
@@ -243,30 +259,32 @@ export function ActivityPage() {
                         {rec.created_at ? new Date(rec.created_at).toLocaleString() : 'Recent'}
                       </span>
 
-                      <div className="flex items-center gap-1 font-mono text-[11px]">
-                        <span>Record Hash:</span>
-                        <span className="text-ink">
-                          {rec.payload_hash.length > 16
-                            ? `${rec.payload_hash.slice(0, 10)}...${rec.payload_hash.slice(-6)}`
-                            : rec.payload_hash}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(rec.payload_hash)}
-                          className="text-muted hover:text-ink transition-colors p-0.5"
-                          title="Copy full SHA-256 payload hash"
-                          aria-label="Copy full SHA-256 payload hash"
-                        >
-                          {copiedHash === rec.payload_hash ? (
-                            <Check className="h-3 w-3 text-structural" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                        </button>
-                      </div>
+                      {payloadHash && (
+                        <div className="flex items-center gap-1 font-mono text-[11px]">
+                          <span>Record Hash:</span>
+                          <span className="text-ink">
+                            {payloadHash.length > 16
+                              ? `${payloadHash.slice(0, 10)}...${payloadHash.slice(-6)}`
+                              : payloadHash}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(payloadHash)}
+                            className="text-muted hover:text-ink transition-colors p-0.5"
+                            title="Copy full SHA-256 payload hash"
+                            aria-label="Copy full SHA-256 payload hash"
+                          >
+                            {copiedHash === payloadHash ? (
+                              <Check className="h-3 w-3 text-structural" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                          </button>
+                        </div>
+                      )}
                     </div>
 
-                    {(verifiedAcc || consentHash || paymentTx) && (
+                    {(verifiedAcc || consentHash || consentDigest || paymentTx || paymentDigest) && (
                       <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono">
                         {verifiedAcc && (
                           <span className="inline-flex items-center gap-1 rounded border border-structural/30 bg-page px-2 py-0.5 text-ink">
@@ -274,12 +292,14 @@ export function ActivityPage() {
                             <span>Account: {verifiedAcc}</span>
                           </span>
                         )}
-                        {consentHash && (
+                        {(consentHash || consentDigest) && (
                           <span
                             className="inline-flex items-center gap-1 rounded border border-line bg-page px-2 py-0.5 text-muted"
-                            title={consentHash}
+                            title={consentHash ?? consentDigest ?? undefined}
                           >
-                            <span>Consent Hash: {consentHash.slice(0, 12)}...</span>
+                            <span>
+                              Consent {consentHash ? 'Hash' : 'Digest'}: {(consentHash ?? consentDigest ?? '').slice(0, 12)}...
+                            </span>
                           </span>
                         )}
                         {paymentTx && (
@@ -293,23 +313,31 @@ export function ActivityPage() {
                             <ExternalLink className="h-2.5 w-2.5" />
                           </a>
                         )}
+                        {!paymentTx && paymentDigest && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded border border-line bg-page px-2 py-0.5 text-muted"
+                            title={paymentDigest}
+                          >
+                            <span>Payment Digest: {paymentDigest.slice(0, 12)}...</span>
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
 
                   <div className="shrink-0">
-                    {rec.anchor_tx_hash ? (
+                    {anchorTx ? (
                       <a
                         href={
                           rec.explorer_url ??
-                          `https://ccdexplorer.io/testnet/transaction/${rec.anchor_tx_hash}`
+                          `https://ccdexplorer.io/testnet/transaction/${anchorTx}`
                         }
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-medium text-structural hover:bg-accent/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-structural"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Anchored: {rec.anchor_tx_hash.slice(0, 8)}...</span>
+                        <span>Anchored: {anchorTx.slice(0, 8)}...</span>
                         <ExternalLink className="h-3 w-3 opacity-70" />
                       </a>
                     ) : (

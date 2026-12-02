@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { asAuditString, asRedactedDigest } from '@/pages/ActivityPage'
+
 describe('Activity and Audit Trail Architecture', () => {
   it('verifies Article 12 compliance invariants', () => {
     // Article 12 requires automated logging of AI decisions
@@ -22,5 +24,13 @@ describe('Activity and Audit Trail Architecture', () => {
     const explorerUrl = `https://ccdexplorer.io/testnet/transaction/${txHash}`
     expect(explorerUrl).toContain('ccdexplorer.io/testnet/transaction/')
     expect(explorerUrl).toContain(txHash)
+  })
+
+  it('safely handles scrubbed text_digest objects without calling slice on non-strings', () => {
+    const scrubbed = { text_digest: 'd5c1f7fb14f3d3ed', text_length: 64 }
+    expect(asAuditString(scrubbed)).toBeNull()
+    expect(asRedactedDigest(scrubbed)).toBe('d5c1f7fb14f3d3ed')
+    expect(asAuditString('cf44be15d99adc9d8427a2962ec208b4')).toBe('cf44be15d99adc9d8427a2962ec208b4')
+    expect(asRedactedDigest('cf44be15d99adc9d8427a2962ec208b4')).toBeNull()
   })
 })
