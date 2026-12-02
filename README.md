@@ -260,4 +260,4 @@ ProxID/
 ## Team & Licence
 
 - **Team:** Kosisochukwu & Chinoyerem
-- **Licence:** Stated as MIT in earlier documentation (formal `LICENSE` file pending owner confirmation).
+- **Licence:** MIT.
