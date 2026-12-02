@@ -18,19 +18,27 @@
  *   GET  /health      liveness, sponsor and payer presence
  *   GET  /supported   the schemes and networks this facilitator will serve
  *   POST /pay         client signs payment requirements and returns signed payload
- *   POST /verify      check a signed payment without submitting it
- *   POST /settle      submit a signed payment and return the transaction hash
+ *   POST /verify         check a signed payment without submitting it
+ *   POST /settle         submit a signed payment and return the transaction hash
+ *   POST /anchor         submit a RegisterData transaction anchoring a 32-byte hash
+ *   POST /register-agent register an agent card via CIS-8004 build_register + sign + submit
  *
  * Pure ASCII only.
  */
 
+import crypto from 'node:crypto'
 import http from 'node:http'
 import { ExactConcordiumScheme } from '@x402/concordium/exact/facilitator'
 import { ExactConcordiumScheme as ClientScheme } from '@x402/concordium/exact/client'
 import {
   AccountAddress,
   AccountTransactionType,
+  CcdAmount,
+  ContractAddress,
   DataBlob,
+  Energy,
+  Parameter,
+  ReceiveName,
   TransactionExpiry,
   buildBasicAccountSigner,
   signTransaction,
@@ -55,6 +63,11 @@ const SPONSOR_PRIVATE_KEY = process.env.X402_SPONSOR_PRIVATE_KEY || ''
 
 const PAYER_ADDRESS = process.env.X402_PAYER_ADDRESS || ''
 const PAYER_PRIVATE_KEY = process.env.X402_PAYER_PRIVATE_KEY || ''
+
+const REGISTRY_MCP_URL =
+  process.env.CONCORDIUM_AGENT_REGISTRY_MCP || 'https://agent-registry-mcp.concordium.com/mcp'
+
+const DEFAULT_APEX_CARD_URL = 'https://proxid-psi.vercel.app/apex-agent-card.json'
 
 let scheme = null
 let initError = null
@@ -140,6 +153,60 @@ function parsePaymentRequest(body) {
     }
   }
   return { payload, requirements }
+}
+
+async function callRegistryMcp(toolName, args) {
+  const mcpRes = await fetch(REGISTRY_MCP_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: Date.now(),
+      method: 'tools/call',
+      params: { name: toolName, arguments: args },
+    }),
+  })
+  if (!mcpRes.ok) {
+    throw new Error(`registry MCP HTTP ${mcpRes.status}`)
+  }
+  const rpc = await mcpRes.json()
+  if (rpc.error) {
+    throw new Error(`registry MCP error: ${rpc.error.message || JSON.stringify(rpc.error)}`)
+  }
+  const text = rpc?.result?.content?.[0]?.text
+  if (!text) {
+    throw new Error(`registry MCP returned empty content for ${toolName}`)
+  }
+  if (rpc?.result?.isError) {
+    throw new Error(`registry MCP tool ${toolName} failed: ${text}`)
+  }
+  return JSON.parse(text)
+}
+
+async function signAndSubmitSponsorTx(txType, payload, waitFinalization = false) {
+  const client = new ConcordiumGRPCNodeClient(NODE_HOST, NODE_PORT, credentials.createSsl())
+  const sender = AccountAddress.fromBase58(SPONSOR_ADDRESS)
+  const nonceInfo = await client.getNextAccountNonce(sender)
+
+  const tx = {
+    type: txType,
+    header: {
+      sender,
+      nonce: nonceInfo.nonce,
+      expiry: TransactionExpiry.fromDate(new Date(Date.now() + 300000)),
+    },
+    payload,
+  }
+  const signer = buildBasicAccountSigner(SPONSOR_PRIVATE_KEY)
+  const signature = await signTransaction(tx, signer)
+  const txHash = await client.sendAccountTransaction(tx, signature)
+  const txHashStr = typeof txHash === 'string' ? txHash : txHash.toString()
+
+  let summary = null
+  if (waitFinalization) {
+    summary = await client.waitForTransactionFinalization(txHash, 90000)
+  }
+  return { txHashStr, summary }
 }
 
 const routes = {
@@ -302,36 +369,162 @@ const routes = {
     }
 
     try {
-      const client = new ConcordiumGRPCNodeClient(NODE_HOST, NODE_PORT, credentials.createSsl())
-      const sender = AccountAddress.fromBase58(SPONSOR_ADDRESS)
-      const nonceInfo = await client.getNextAccountNonce(sender)
-
-      const header = {
-        sender,
-        nonce: nonceInfo.nonce,
-        expiry: TransactionExpiry.fromDate(new Date(Date.now() + 300000)),
-      }
       const dataBlob = new DataBlob(Buffer.from(cleanHash, 'hex'))
-      const tx = {
-        header,
-        payload: { data: dataBlob },
-        type: AccountTransactionType.RegisterData,
-      }
-      const signer = buildBasicAccountSigner(SPONSOR_PRIVATE_KEY)
-      const signature = await signTransaction(tx, signer)
-      const txHash = await client.sendAccountTransaction(tx, signature)
-      const txHashStr = typeof txHash === 'string' ? txHash : txHash.toString()
+      const { txHashStr } = await signAndSubmitSponsorTx(
+        AccountTransactionType.RegisterData,
+        { data: dataBlob },
+        false
+      )
 
       send(res, 200, {
         txHash: txHashStr,
         hash: cleanHash,
-        explorerUrl: `https://testnet.ccdexplorer.io/transaction/${txHashStr}`,
+        explorerUrl: `https://ccdexplorer.io/testnet/transaction/${txHashStr}`,
         timestamp: new Date().toISOString(),
       })
     } catch (error) {
       const safeMessage = error?.message?.replace(/[0-9a-fA-F]{64}/g, '[REDACTED]') || String(error)
       send(res, 500, { error: `anchoring transaction failed: ${safeMessage}` })
     }
+  },
+
+  /**
+   * POST /register-agent
+   * Fetches the agent card bytes (or accepts cardBytesBase64/cardText), computes SHA-256
+   * of those exact bytes, calls Concordium Agent Registry MCP `build_register` with
+   * network='testnet' and sender=X402_SPONSOR_ADDRESS, signs and submits the CIS-8004
+   * Update transaction, waits for finalization, and queries the assigned token id.
+   */
+  'POST /register-agent': async (req, res) => {
+    let body = {}
+    try {
+      body = await readJson(req)
+    } catch (error) {
+      if (error.message !== 'empty request body') {
+        return send(res, 400, { error: error.message })
+      }
+    }
+
+    const agentUri = String(
+      body?.agentUri || body?.agent_uri || body?.cardUrl || DEFAULT_APEX_CARD_URL
+    ).trim()
+    if (!/^https?:\/\//.test(agentUri)) {
+      return send(res, 400, { error: 'invalid agentUri: expected http(s) URL' })
+    }
+
+    if (!SPONSOR_ADDRESS || !SPONSOR_PRIVATE_KEY) {
+      return send(res, 503, {
+        error: 'missing sponsor credentials: set X402_SPONSOR_ADDRESS and X402_SPONSOR_PRIVATE_KEY',
+      })
+    }
+
+    let cardBytes
+    try {
+      if (typeof body?.cardBytesBase64 === 'string' && body.cardBytesBase64.length > 0) {
+        cardBytes = Buffer.from(body.cardBytesBase64, 'base64')
+      } else if (typeof body?.cardText === 'string' && body.cardText.length > 0) {
+        cardBytes = Buffer.from(body.cardText, 'utf8')
+      } else {
+        const cardRes = await fetch(agentUri)
+        if (!cardRes.ok) {
+          return send(res, 400, { error: `failed to fetch card URL (${cardRes.status}): ${agentUri}` })
+        }
+        cardBytes = Buffer.from(await cardRes.arrayBuffer())
+      }
+    } catch (error) {
+      return send(res, 400, { error: `failed to read agent card bytes: ${error?.message || String(error)}` })
+    }
+
+    if (!cardBytes || cardBytes.length === 0) {
+      return send(res, 400, { error: 'agent card body is empty' })
+    }
+
+    const metadataHashHex = crypto.createHash('sha256').update(cardBytes).digest('hex')
+
+    let built
+    try {
+      built = await callRegistryMcp('build_register', {
+        network: 'testnet',
+        sender: SPONSOR_ADDRESS,
+        agent_uri: agentUri,
+        metadata_hash_hex: metadataHashHex,
+      })
+    } catch (error) {
+      return send(res, 502, { error: `MCP build_register failed: ${error?.message || String(error)}` })
+    }
+
+    let txHashStr
+    try {
+      const updatePayload = {
+        amount: CcdAmount.zero(),
+        address: ContractAddress.create(
+          BigInt(built.contract_address.index),
+          BigInt(built.contract_address.subindex ?? 0)
+        ),
+        receiveName: ReceiveName.fromString(built.receive_name),
+        message: Parameter.fromHexString(built.parameter_hex),
+        maxContractExecutionEnergy: Energy.create(BigInt(built.suggested_energy || 30000)),
+      }
+      const submitted = await signAndSubmitSponsorTx(
+        AccountTransactionType.Update,
+        updatePayload,
+        true
+      )
+      txHashStr = submitted.txHashStr
+    } catch (error) {
+      const safeMessage = error?.message?.replace(/[0-9a-fA-F]{64}/g, '[REDACTED]') || String(error)
+      return send(res, 500, { error: `CIS-8004 register submission failed: ${safeMessage}` })
+    }
+
+    // Query registry MCP for the newly minted token id assigned to SPONSOR_ADDRESS
+    let assignedAgent = null
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      try {
+        const listRes = await callRegistryMcp('agents_by_owner', {
+          network: 'testnet',
+          owner_account: SPONSOR_ADDRESS,
+          limit: 100,
+        })
+        const matches = (listRes?.agents || []).filter(
+          (a) =>
+            a.agent_uri === agentUri &&
+            String(a.metadata_hash_hex || '').toLowerCase() === metadataHashHex.toLowerCase()
+        )
+        if (matches.length > 0) {
+          matches.sort((a, b) => Number(b.token_id) - Number(a.token_id))
+          assignedAgent = matches[0]
+          break
+        }
+      } catch {
+        // Retry if indexer lags behind finalization
+      }
+      await new Promise((r) => setTimeout(r, 1500))
+    }
+
+    const tokenId = assignedAgent ? String(assignedAgent.token_id) : null
+    let tokenAddress = null
+    if (tokenId) {
+      try {
+        const tokInfo = await callRegistryMcp('agent_of', { network: 'testnet', token_id: tokenId })
+        tokenAddress = tokInfo?.token_address || null
+      } catch {
+        // Leave null if lookup temporarily unavailable
+      }
+    }
+
+    send(res, 200, {
+      txHash: txHashStr,
+      explorerUrl: `https://ccdexplorer.io/testnet/transaction/${txHashStr}`,
+      tokenId,
+      tokenAddress,
+      owner: assignedAgent?.owner_account || SPONSOR_ADDRESS,
+      agentUri,
+      metadataHashHex,
+      cardByteLength: cardBytes.length,
+      registryAddress: `${built.contract_address.index},${built.contract_address.subindex ?? 0}`,
+      buildRegister: built,
+      registered: Boolean(tokenId),
+    })
   },
 }
 

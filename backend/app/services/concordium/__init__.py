@@ -25,10 +25,10 @@ from .identity_service import (
     build_identity_adapter,
 )
 from .registry_service import (
+    AGENT_PROFILES,
     BADGE_EXTENSION_KEY,
     BADGE_EXTENSION_VERSION,
     OFFICIAL_TESTNET_REGISTRY,
-    SEED_REGISTRY_AGENTS,
     STANDARD_NAME,
     AgentCard,
     CardCheck,
@@ -36,6 +36,7 @@ from .registry_service import (
     RegistrationState,
     RegistryService,
     build_agent_card,
+    raw_bytes_hash,
     verify_agent_card,
 )
 from .x402_service import (
@@ -54,6 +55,7 @@ from .x402_service import (
 )
 
 __all__ = [
+    "AGENT_PROFILES",
     "AUDIT_ACTIONS",
     "AnchorResult",
     "AuditService",
@@ -72,7 +74,6 @@ __all__ = [
     "RegistrationState",
     "RegistryService",
     "RuleResult",
-    "SEED_REGISTRY_AGENTS",
     "STANDARD_NAME",
     "SignedPayload",
     "StubIdentityAdapter",
@@ -86,6 +87,7 @@ __all__ = [
     "build_identity_adapter",
     "check_local_rules",
     "payload_hash",
+    "raw_bytes_hash",
     "safe_detail",
     "verify_agent_card",
 ]

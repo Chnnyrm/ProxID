@@ -252,14 +252,45 @@ async def agent_identity(
 async def list_registry_agents(
     container: Container = Depends(get_container),
 ) -> list[dict[str, object]]:
-    """List the registered agents on Concordium testnet CIS-8004 registry contract 12802,0."""
-    return container.concordium.registry.list_registered_agents()
+    """List ProxID's two distinct agents backed by live CIS-8004 testnet lookups (12802,0)."""
+    return await container.concordium.registry.list_registered_agents()
+
+
+@router.post("/register-apex")
+async def register_apex_agent(
+    db: AsyncSession = Depends(get_db),
+    container: Container = Depends(get_container),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> dict[str, object]:
+    """Register Apex Facility Services Agent on Concordium testnet CIS-8004 via facilitator."""
+    from ....services.concordium.registry_service import AGENT_PROFILES
+
+    card_url = str(AGENT_PROFILES["apex"]["card_url"])
+    reg_result = await container.concordium.registry.register_agent_via_facilitator(
+        agent_uri=card_url
+    )
+    audit_event = await container.concordium.audit.record(
+        db,
+        action="register_agent",
+        subject_type="agent",
+        subject_id=str(reg_result.get("tokenId") or "apex"),
+        outcome="success",
+        actor_id=current_user.id,
+        detail={
+            "configured": True,
+            "tx_hash": str(reg_result.get("txHash") or ""),
+            "verified_account": str(reg_result.get("owner") or ""),
+        },
+    )
+    await container.concordium.audit.anchor_event(db, audit_event)
+    await db.commit()
+    return reg_result
 
 
 @router.get("/verify-card")
 async def verify_card(
     agent_key: str = Query(default="proxidai", description="Agent key: proxidai or apex"),
-    tamper: bool = Query(default=False, description="Simulate card tampering attack to demonstrate hash mismatch"),
+    tamper: bool = Query(default=False, description="Demonstrate card tampering hash mismatch"),
     container: Container = Depends(get_container),
 ) -> dict[str, object]:
     """Execute live five-point agent card verification against the CIS-8004 registry.
@@ -267,47 +298,67 @@ async def verify_card(
     1. Registry address is official (12802,0)
     2. Agent status is Active
     3. Card URL fetched live matches registered URL
-    4. Hash of fetched card matches on-chain hash
+    4. SHA-256 of fetched response bytes matches on-chain metadata_hash
     5. Owner named in card matches NFT owner
     """
-    from ....services.concordium.registry_service import canonical_hash_of
+    import json
+    from ....services.concordium.registry_service import raw_bytes_hash
 
     state = await container.concordium.registry.get_registration_state(agent_key)
     if state is None:
         return {
+            "registered": False,
+            "agent_id": None,
+            "registry_address": container.concordium.registry.expected_registry,
             "valid": False,
-            "summary": "Agent is not registered in the CIS-8004 registry",
+            "summary": "Agent could not be resolved in the CIS-8004 registry",
             "checks": [],
             "on_chain_hash": None,
             "live_hash": None,
             "hash_mismatch": False,
+            "fetch_source": "unavailable",
         }
 
-    card = await container.concordium.registry.get_agent_card(agent_key) or {}
-    card_copy = dict(card)
+    card_json, raw_bytes, fetched_url, fetch_source = (
+        await container.concordium.registry.get_agent_card_with_bytes(agent_key)
+    )
+    card_copy = dict(card_json or {})
     if tamper:
         card_copy["description"] = card_copy.get("description", "") + " [TAMPERED_MODIFIED_PAYLOAD]"
         card_copy["tampered"] = True
+        actual_bytes = json.dumps(card_copy, indent=2).encode("utf-8")
+    elif raw_bytes is not None:
+        actual_bytes = raw_bytes
+    else:
+        actual_bytes = json.dumps(card_copy, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
     verification = await container.concordium.registry.verify_registered_agent(
-        agent_id=state.agent_id,
+        agent_id=agent_key,
         live_card=card_copy,
-        live_card_url=state.card_url,
+        live_card_url=fetched_url or state.card_url,
+        live_card_bytes=actual_bytes,
     )
 
-    actual_hash = canonical_hash_of(card_copy)
+    actual_hash = raw_bytes_hash(actual_bytes)
+    on_chain_hash = (state.card_hash or "").lower() or None
+    hash_mismatch = bool(on_chain_hash and actual_hash.lower() != on_chain_hash)
     passed_count = sum(1 for c in verification.checks if c.passed)
     total_count = len(verification.checks)
 
+    if not state.registered:
+        summary = f"Unregistered on CIS-8004 ({passed_count}/{total_count} checks passed)"
+    elif verification.valid:
+        summary = "5/5 on-chain verification checks passed"
+    else:
+        summary = f"{passed_count}/{total_count} on-chain verification checks passed"
+
     return {
+        "registered": state.registered,
         "agent_id": state.agent_id,
+        "token_address": state.token_address,
         "registry_address": state.registry_address,
         "valid": verification.valid,
-        "summary": (
-            "5/5 on-chain verification checks passed"
-            if verification.valid
-            else f"{passed_count}/{total_count} on-chain verification checks passed"
-        ),
+        "summary": summary,
         "checks": [
             {
                 "name": check.name,
@@ -321,7 +372,9 @@ async def verify_card(
         "failed": verification.failed,
         "card": card_copy,
         "card_url": state.card_url,
-        "on_chain_hash": state.card_hash,
+        "fetch_source": fetch_source,
+        "byte_length": len(actual_bytes),
+        "on_chain_hash": on_chain_hash,
         "live_hash": actual_hash,
-        "hash_mismatch": actual_hash != state.card_hash,
+        "hash_mismatch": hash_mismatch,
     }

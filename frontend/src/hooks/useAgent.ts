@@ -79,3 +79,25 @@ export function useVerifyAgentCard<T = unknown>(agentKey: string, tamper = false
     refetchOnMount: 'always',
   })
 }
+
+/** Live CIS-8004 registry lookup for ProxID's two distinct agents (proxidAI + Apex). */
+export function useRegistryAgents() {
+  return useQuery({
+    queryKey: ['agent', 'registry'] as const,
+    queryFn: () => agentService.registry(),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  })
+}
+
+/** Trigger real CIS-8004 on-chain registration for Apex Facility Services Agent. */
+export function useRegisterApex() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => agentService.registerApex(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agent', 'registry'] })
+      void queryClient.invalidateQueries({ queryKey: ['agent-card-verification'] })
+    },
+  })
+}

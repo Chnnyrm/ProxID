@@ -306,6 +306,41 @@ export interface AgentCard {
   is_demo: boolean
 }
 
+export interface RegistryAgentInfo {
+  agent_id: string | null
+  token_id: string | null
+  token_address: string | null
+  registered: boolean
+  key: 'proxidai' | 'apex' | string
+  name: string
+  role: string
+  type: 'b2c' | 'b2b' | string
+  organization: string
+  registry_address: string
+  status: string
+  card_url: string
+  card_hash: string | null
+  nft_owner: string | null
+  account_address: string | null
+  registered_at: string | null
+  duplicate_token_ids: string[]
+  duplicate_note: string | null
+  description: string
+}
+
+export interface RegisterApexResult {
+  txHash: string
+  explorerUrl: string
+  tokenId: string | null
+  tokenAddress: string | null
+  owner: string
+  agentUri: string
+  metadataHashHex: string
+  cardByteLength: number
+  registryAddress: string
+  registered: boolean
+}
+
 export interface AgentIdentity {
   agent_account_address: string | null
   agent_verified: boolean
