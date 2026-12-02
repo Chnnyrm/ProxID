@@ -36,11 +36,12 @@ import {
   useNearbyListings,
 } from '@/hooks/useProviders'
 import { useAuth } from '@/hooks/useAuth'
+import { useAuthStore } from '@/store/authStore'
 import { useLocationStore } from '@/store/locationStore'
 import type { ServiceListing } from '@/types/api'
 
 export function ServicesPage() {
-  const { isSignedIn, isLoading } = useAuth()
+  const { isSignedIn, isLoading, user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialCategory = searchParams.get('category') || 'all'
   const initialSearch = searchParams.get('q') || ''

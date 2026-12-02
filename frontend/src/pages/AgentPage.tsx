@@ -39,6 +39,7 @@ import {
   Send,
   Shield,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Terminal,
   Wrench,
