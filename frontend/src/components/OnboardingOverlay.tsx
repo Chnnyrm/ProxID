@@ -78,6 +78,7 @@ export function OnboardingOverlay() {
 
   const isTourActive = useTourStore((state) => state.isTourActive)
   const tourType = useTourStore((state) => state.tourType)
+  const isDemoMode = useTourStore((state) => state.isDemoMode)
   const setTourActive = useTourStore((state) => state.setTourActive)
 
   const [open, setOpen] = useState(false)
@@ -96,20 +97,23 @@ export function OnboardingOverlay() {
 
   // Auto-launch choice modal for first-time authenticated users on app routes
   useEffect(() => {
+    if (isDemoParam || isDemoMode || tourType === 'story') {
+      setOpen(false)
+      return
+    }
     if (
       status === 'signed-in' &&
       user &&
       !user.onboarded &&
       !isPublicOrForbidden &&
-      !isTourActive &&
-      !isDemoParam
+      !isTourActive
     ) {
       setOpen(true)
       setShowChoice(true)
       setStepIndex(0)
       setTourActive(true, 'quick')
     }
-  }, [status, user, isPublicOrForbidden, isTourActive, isDemoParam, setTourActive])
+  }, [status, user, isPublicOrForbidden, isTourActive, isDemoParam, isDemoMode, tourType, setTourActive])
 
   // Listen for manual trigger to replay tour
   useEffect(() => {

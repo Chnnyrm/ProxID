@@ -1,18 +1,13 @@
 /**
- * StoryTourOperator.tsx - Scripted in-app tour operator driving the real application.
- * Pure ASCII, palette compliant (#474329 ink, #F0E5DB sand, #FC75B4 accent).
+ * StoryTourOperator.tsx - Five-Act Interactive Demo Driver & Recording Operator.
  *
- * Implements Pass 13:
- * - Operates the real application across live routes (/services, /jobs, /agent, /profile, /map).
- * - 23 Beats (12 Agent capabilities + 11 Concordium features).
- * - Concept illustration card for each beat, followed by live in-app spotlighted steps.
- * - Dimming overlay with circular/rounded-rect cutout, animated open with 300ms spring.
- * - Soft pink ring that pulses once on arrival around the target.
- * - Folded-paper directional arrow pointing from narration card to target.
- * - Smart card positioning: never covers target, never leaves viewport.
- * - Pace control: Normal (1.0x) vs Slow (1.5x for recording).
- * - Graceful skipping if data/elements are missing; never crashes.
- * - Restores person to /services at end; never runs for signed-out visitors.
+ * Drives real application routes seamlessly through Acts 1-5:
+ * - Supports interactive viewing and `?demo=1` hands-free recording mode.
+ * - Starts immediately at Act 1 with zero clicks when `?demo=1` is present.
+ * - Suppresses popups, uses `fallbackTarget` on fresh empty accounts so steps never stall,
+ *   and exits cleanly to `/services` stripping `?demo=1` at the end.
+ *
+ * Pure ASCII only.
  */
 
 import { useCallback, useEffect, useState } from 'react'
@@ -21,6 +16,8 @@ import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeft,
   ArrowRight,
+  CheckCircle2,
+  Clock3,
   Gauge,
   Pause,
   Play,
@@ -38,11 +35,12 @@ import { useTourStore } from '@/store/tourStore'
 export function StoryTourOperator() {
   const navigate = useNavigate()
   const location = useLocation()
-  const shouldReduce = useReducedMotion() ?? false
+  const shouldReduce = useReducedMotion()
 
   const status = useAuthStore((state) => state.status)
   const user = useAuthStore((state) => state.user)
   const updateProfile = useAuthStore((state) => state.updateProfile)
+  const demoLogin = useAuthStore((state) => state.demoLogin)
 
   const isTourActive = useTourStore((state) => state.isTourActive)
   const tourType = useTourStore((state) => state.tourType)
@@ -64,45 +62,79 @@ export function StoryTourOperator() {
   const [targetKey, setTargetKey] = useState<string>('')
   const [isWaitingForElement, setIsWaitingForElement] = useState<boolean>(false)
   const [skippedNotice, setSkippedNotice] = useState<string | null>(null)
+  const [demoLoginAttempted, setDemoLoginAttempted] = useState<boolean>(false)
 
   const currentBeat: StoryBeat = STORY_BEATS[storyBeat] ?? STORY_BEATS[0]!
   const currentStep: ScriptedStep | undefined =
     storyStep >= 0 && currentBeat.steps ? currentBeat.steps[storyStep] : undefined
 
-  // Check demo query parameter and auto-launch story tour
+  // ?demo=1 recording mode: auto-login judge session if signed-out, and start Act 1 immediately
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     if (params.get('demo') === '1') {
-      if (!isDemoMode) setDemoMode(true)
-      if (status === 'signed-in' && tourType !== 'story') {
+      if (!isDemoMode) {
+        setDemoMode(true)
+        setStoryBeat(0)
+        setStoryStep(-1)
+        setIsPlaying(true)
+      }
+      if (status === 'signed-out' && !demoLoginAttempted) {
+        setDemoLoginAttempted(true)
+        void demoLogin()
+      }
+      if (status === 'signed-in' && (!isTourActive || tourType !== 'story')) {
         setTourActive(true, 'story')
       }
     }
-  }, [location.search, isDemoMode, status, tourType, setDemoMode, setTourActive])
+  }, [
+    location.search,
+    isDemoMode,
+    status,
+    isTourActive,
+    tourType,
+    demoLoginAttempted,
+    demoLogin,
+    setDemoMode,
+    setStoryBeat,
+    setStoryStep,
+    setIsPlaying,
+    setTourActive,
+  ])
 
-  // Security guard: Never run for signed-out visitors
+  // Keep tour scoped to authenticated users
   useEffect(() => {
-    if (isTourActive && tourType === 'story' && (status !== 'signed-in' || !user)) {
+    if (isTourActive && tourType === 'story' && status !== 'loading' && (status !== 'signed-in' || !user)) {
       setTourActive(false, null)
     }
   }, [isTourActive, tourType, status, user, setTourActive])
 
-  // Finish tour handler: restore to /services and mark onboarded
+  // Finish handler: exit cleanly, strip ?demo=1 so it does not re-launch, return to /services
   const handleFinish = useCallback(() => {
     setTourActive(false, null)
+    setDemoMode(false)
+    setIsPlaying(true)
     setStoryBeat(0)
     setStoryStep(-1)
+    setSkippedNotice(null)
     if (status === 'signed-in') {
       void updateProfile({ onboarded: true })
     }
-    navigate('/services')
-  }, [setTourActive, setStoryBeat, setStoryStep, status, updateProfile, navigate])
+    navigate('/services', { replace: true })
+  }, [
+    setTourActive,
+    setDemoMode,
+    setIsPlaying,
+    setStoryBeat,
+    setStoryStep,
+    status,
+    updateProfile,
+    navigate,
+  ])
 
-  // Advance to next step or next beat
+  // Advance cleanly across acts and steps
   const handleNext = useCallback(() => {
     setSkippedNotice(null)
     if (storyStep === -1) {
-      // Transition from concept card to first live step (if available)
       if (currentBeat.steps && currentBeat.steps.length > 0) {
         setStoryStep(0)
       } else if (storyBeat < STORY_BEATS.length - 1) {
@@ -112,20 +144,16 @@ export function StoryTourOperator() {
         handleFinish()
       }
     } else if (storyStep < currentBeat.steps.length - 1) {
-      // Advance to next step within current beat
       setStoryStep(storyStep + 1)
+    } else if (storyBeat < STORY_BEATS.length - 1) {
+      setStoryBeat(storyBeat + 1)
+      setStoryStep(-1)
     } else {
-      // Move to next beat's concept card
-      if (storyBeat < STORY_BEATS.length - 1) {
-        setStoryBeat(storyBeat + 1)
-        setStoryStep(-1)
-      } else {
-        handleFinish()
-      }
+      handleFinish()
     }
   }, [storyStep, storyBeat, currentBeat.steps, setStoryStep, setStoryBeat, handleFinish])
 
-  // Back to previous step or previous beat
+  // Step backward
   const handlePrev = useCallback(() => {
     setSkippedNotice(null)
     if (storyStep > 0) {
@@ -139,50 +167,80 @@ export function StoryTourOperator() {
     }
   }, [storyStep, storyBeat, setStoryStep, setStoryBeat])
 
-  // Jump directly to a beat
+  // Jump directly to any Act (Acts 1..5 are skippable)
   const handleJumpBeat = (idx: number) => {
     setSkippedNotice(null)
     setStoryBeat(idx)
     setStoryStep(-1)
   }
 
-  // Toggle pace between normal (1.0x) and slow (1.5x)
   const handleTogglePace = () => {
     setPace(pace === 'normal' ? 'slow' : 'normal')
   }
 
-  // Measure and update target rectangle
+  // Compute safe, responsive card placement at both 1440px and 390px viewports
   const measureTarget = useCallback(
     (el: Element) => {
       const rect = el.getBoundingClientRect()
       setTargetRect(rect)
       const isMobile = window.innerWidth < 640
       const calc = calculateCardPlacement(rect, window.innerWidth, window.innerHeight, isMobile)
-      setPlacement(calc)
-      setTargetKey(`${currentStep?.id}-${rect.top}-${rect.left}`)
+      const safeTop = Math.max(12, Math.min(calc.cardTop, Math.max(12, window.innerHeight - 255)))
+      const safeLeft = Math.max(12, Math.min(calc.cardLeft, Math.max(12, window.innerWidth - calc.cardWidth - 12)))
+      setPlacement({ ...calc, cardTop: safeTop, cardLeft: safeLeft })
+      setTargetKey(`${currentStep?.id}-${Math.round(rect.top)}-${Math.round(rect.left)}`)
     },
-    [currentStep]
+    [currentStep],
   )
 
-  // Step Operator Execution Effect
+  // Live step route navigation + element polling + fallbackTarget support
   useEffect(() => {
     if (!isTourActive || tourType !== 'story') return
-    if (storyStep === -1 || !currentStep) {
+    if (storyStep === -1 || !currentStep || currentStep.isClosingCard) {
       setTargetRect(null)
       setPlacement(null)
+      setIsWaitingForElement(false)
+      if (currentStep?.isClosingCard && location.pathname !== currentStep.route) {
+        navigate(currentStep.route)
+      }
       return
     }
 
     let isMounted = true
     setIsWaitingForElement(true)
 
-    // 1. Navigate to route if not already there
     if (location.pathname !== currentStep.route) {
       navigate(currentStep.route)
     }
 
-    // 2. Poll for waitFor selector (up to 5 seconds)
     const startTime = Date.now()
+    const applyElement = (targetEl: Element) => {
+      if (currentStep.scrollIntoView !== false) {
+        try {
+          targetEl.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' })
+        } catch {
+          // Ignore smooth-scroll errors in headless views
+        }
+      }
+
+      requestAnimationFrame(() => {
+        if (!isMounted) return
+        measureTarget(targetEl)
+
+        if (currentStep.action) {
+          const { type, value } = currentStep.action
+          if (type === 'fill' && value && targetEl instanceof HTMLInputElement) {
+            targetEl.focus()
+            targetEl.value = value
+            targetEl.dispatchEvent(new Event('input', { bubbles: true }))
+            targetEl.dispatchEvent(new Event('change', { bubbles: true }))
+          } else if (type === 'click' && targetEl instanceof HTMLElement) {
+            targetEl.click()
+          }
+        }
+      })
+    }
+
     const pollInterval = setInterval(() => {
       if (!isMounted) {
         clearInterval(pollInterval)
@@ -190,68 +248,46 @@ export function StoryTourOperator() {
       }
 
       const waitEl = document.querySelector(currentStep.waitFor)
-      const targetEl = document.querySelector(currentStep.target)
+      const primaryEl = document.querySelector(currentStep.target)
 
-      if (waitEl && targetEl) {
+      if (waitEl && primaryEl) {
         clearInterval(pollInterval)
         setIsWaitingForElement(false)
+        applyElement(primaryEl)
+        return
+      }
 
-        // Scroll into view if requested
-        if (currentStep.scrollIntoView !== false) {
-          try {
-            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' })
-          } catch {}
+      // Fresh empty account resilience: fall back smoothly to permanent landmark
+      if (waitEl && !primaryEl && Date.now() - startTime > 1200) {
+        const fallbackEl = currentStep.fallbackTarget
+          ? document.querySelector(currentStep.fallbackTarget)
+          : waitEl
+        if (fallbackEl) {
+          clearInterval(pollInterval)
+          setIsWaitingForElement(false)
+          if (currentStep.noteOnSkip) setSkippedNotice(currentStep.noteOnSkip)
+          applyElement(fallbackEl)
+          return
         }
+      }
 
-        // Wait a frame for layout to settle, then measure
-        requestAnimationFrame(() => {
-          if (!isMounted) return
-          measureTarget(targetEl)
-
-          // Perform optional simulated action
-          if (currentStep.action) {
-            const { type, value } = currentStep.action
-            if (type === 'fill' && value && targetEl instanceof HTMLInputElement) {
-              targetEl.focus()
-              targetEl.value = value
-              targetEl.dispatchEvent(new Event('input', { bubbles: true }))
-              targetEl.dispatchEvent(new Event('change', { bubbles: true }))
-            } else if (type === 'click' && targetEl instanceof HTMLElement) {
-              targetEl.click()
-            }
-          }
-        })
-      } else if (waitEl && !targetEl && Date.now() - startTime > 1500) {
-        // Container exists, but target item is absent (e.g. fresh account with empty list)
+      if (Date.now() - startTime > 4500) {
         clearInterval(pollInterval)
         setIsWaitingForElement(false)
-        const note =
+        setSkippedNotice(
           currentStep.noteOnSkip ||
-          `Target item not present on this account. Continuing tour.`
-        setSkippedNotice(note)
-        setTimeout(() => {
-          if (isMounted) handleNext()
-        }, 1500)
-      } else if (Date.now() - startTime > 5000) {
-        // Selector timed out after 5 seconds: skip step cleanly and log
-        clearInterval(pollInterval)
-        setIsWaitingForElement(false)
-        console.warn(
-          `[StoryTour] waitFor "${currentStep.waitFor}" not visible after 5s. Skipping step.`
+            `Continuing narrative past ${currentBeat.title.toLowerCase()}.`,
         )
-        const note =
-          currentStep.noteOnSkip ||
-          `Data not available for ${currentBeat.title}. Skipping to next step.`
-        setSkippedNotice(note)
         setTimeout(() => {
           if (isMounted) handleNext()
-        }, 1500)
+        }, 1200)
       }
     }, 100)
 
-    // Window resize / scroll listener to keep spotlight pinned
     const handleRecalculate = () => {
-      const el = document.querySelector(currentStep.target)
+      const el =
+        document.querySelector(currentStep.target) ||
+        (currentStep.fallbackTarget ? document.querySelector(currentStep.fallbackTarget) : null)
       if (el) measureTarget(el)
     }
 
@@ -276,47 +312,64 @@ export function StoryTourOperator() {
     handleNext,
   ])
 
-  // Auto-advance timer when isPlaying is true
+  // Auto-advance timer when playing
   useEffect(() => {
     if (!isTourActive || tourType !== 'story' || !isPlaying) return
-
-    // Concept cards hold for 6 seconds; live steps hold for step.duration * paceMultiplier
     const paceMultiplier = pace === 'slow' ? 1.5 : 1.0
     const duration =
       storyStep === -1
-        ? 6500 * paceMultiplier
-        : (currentStep?.duration ?? 4000) * paceMultiplier
+        ? currentBeat.conceptDurationMs * paceMultiplier
+        : (currentStep?.duration ?? 8000) * paceMultiplier
 
     const timer = setTimeout(() => {
       handleNext()
     }, duration)
 
     return () => clearTimeout(timer)
-  }, [isTourActive, tourType, isPlaying, storyStep, storyBeat, currentStep, pace, handleNext])
+  }, [isTourActive, tourType, isPlaying, storyStep, storyBeat, currentBeat, currentStep, pace, handleNext])
 
   if (!isTourActive || tourType !== 'story') return null
 
+  const ActSwitcherBar = (
+    <div className="flex flex-wrap items-center gap-1 pt-1">
+      {STORY_BEATS.map((act, idx) => (
+        <button
+          key={act.id}
+          type="button"
+          onClick={() => handleJumpBeat(idx)}
+          data-testid={`story-act-tab-${idx + 1}`}
+          className={`rounded-full px-2.5 py-1 text-[10px] font-mono font-bold transition-colors border ${
+            storyBeat === idx
+              ? 'border-structural bg-ink text-page'
+              : 'border-line bg-page text-muted hover:text-ink hover:border-structural'
+          }`}
+        >
+          {idx + 1}. {act.shortLabel}
+        </button>
+      ))}
+    </div>
+  )
+
   // -------------------------------------------------------------------------
-  // PHASE A: Concept Card View (when storyStep === -1)
+  // PHASE C: Closing Honesty Card (End of Act 5)
   // -------------------------------------------------------------------------
-  if (storyStep === -1) {
-    const Illustration = currentBeat.illustrationComponent
+  if (currentStep?.isClosingCard) {
     return (
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Story Tour: ${currentBeat.title}`}
-        className="fixed inset-0 z-[1200] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs select-none"
+        aria-label="Closing Honesty Summary"
+        data-testid="story-tour-closing-card"
+        className="fixed inset-0 z-[1200] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-xs select-none"
       >
-        <div className="relative w-full max-w-lg rounded-2xl border-2 border-structural bg-surface p-4 sm:p-6 shadow-2xl flex flex-col space-y-4 max-h-[96vh] overflow-y-auto animate-fade-rise">
-          {/* Header with Title & Beat Navigation */}
-          <div className="flex items-center justify-between border-b border-line pb-3">
+        <div className="relative w-full max-w-2xl rounded-2xl border-2 border-structural bg-surface p-4 sm:p-6 shadow-2xl flex flex-col space-y-4 max-h-[92vh] overflow-y-auto animate-fade-rise">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs font-bold uppercase tracking-wider text-accent-ink bg-accent px-2 py-0.5 rounded-md">
-                BEAT {currentBeat.beatIndex} / {STORY_BEATS.length}
+                {currentBeat.actLabel}
               </span>
-              <span className="font-mono text-[10px] text-muted uppercase">
-                {currentBeat.category === 'agent' ? 'Agent Capability' : 'Concordium Feature'}
+              <span className="font-mono text-[11px] uppercase tracking-wider text-muted">
+                Closing Honesty Card
               </span>
               {isDemoMode && (
                 <span className="font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
@@ -326,7 +379,102 @@ export function StoryTourOperator() {
             </div>
 
             <div className="flex items-center gap-1.5">
-              {/* Pace Toggle: Normal vs Slow */}
+              <button
+                type="button"
+                data-testid="story-tour-pause"
+                onClick={() => setIsPlaying(!isPlaying)}
+                className="p-1.5 rounded-lg border border-line bg-surface text-ink hover:bg-sunken transition-colors"
+                title={isPlaying ? 'Pause auto-play' : 'Resume auto-play'}
+              >
+                {isPlaying ? <Pause size={14} /> : <Play size={14} />}
+              </button>
+              <button
+                type="button"
+                onClick={handleFinish}
+                className="rounded-lg p-1.5 text-muted hover:text-ink hover:bg-sunken transition-colors"
+                title="Return to /services"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-tight text-ink">
+              What Works Today vs Honest Roadmap
+            </h2>
+            <p className="mt-1 text-xs text-muted">
+              Verified on Concordium Testnet right now versus work intentionally scoped for Mainnet.
+            </p>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {(currentStep.honestyChecklist ?? []).map((item) => (
+              <div
+                key={item.label}
+                className={`rounded-xl border p-3 text-xs space-y-1 ${
+                  item.status === 'live'
+                    ? 'border-line bg-page'
+                    : 'border-dashed border-structural/60 bg-sunken/30'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-semibold text-ink">
+                  {item.status === 'live' ? (
+                    <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                  ) : (
+                    <Clock3 size={14} className="text-amber-600 shrink-0" />
+                  )}
+                  <span>{item.label}</span>
+                </div>
+                <p className="text-[11px] text-muted leading-relaxed">{item.detail}</p>
+              </div>
+            ))}
+          </div>
+
+          {ActSwitcherBar}
+
+          <div className="flex items-center justify-between pt-2 border-t border-line">
+            <Button intent="secondary" size="sm" onClick={handlePrev}>
+              <ArrowLeft size={14} className="mr-1" />
+              Back
+            </Button>
+            <Button intent="primary" size="sm" onClick={handleFinish} data-testid="story-tour-finish-btn">
+              <span>Finish & Explore /services</span>
+              <ArrowRight size={14} className="ml-1" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // -------------------------------------------------------------------------
+  // PHASE A: Act Illustration Card View (storyStep === -1)
+  // -------------------------------------------------------------------------
+  if (storyStep === -1) {
+    const Illustration = currentBeat.illustrationComponent
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Story Tour ${currentBeat.actLabel}: ${currentBeat.title}`}
+        data-testid="story-tour-act-card"
+        className="fixed inset-0 z-[1200] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs select-none"
+      >
+        <div className="relative w-full max-w-lg rounded-2xl border-2 border-structural bg-surface p-4 sm:p-6 shadow-2xl flex flex-col space-y-4 max-h-[94vh] overflow-y-auto animate-fade-rise">
+          <div className="flex items-center justify-between border-b border-line pb-3">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-accent-ink bg-accent px-2 py-0.5 rounded-md">
+                {currentBeat.actLabel}
+              </span>
+              {isDemoMode && (
+                <span className="font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
+                  REC DEMO
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleTogglePace}
@@ -337,9 +485,9 @@ export function StoryTourOperator() {
                 <span>{pace === 'slow' ? '1.5x Slow' : '1.0x Normal'}</span>
               </button>
 
-              {/* Pause / Play Auto-play */}
               <button
                 type="button"
+                data-testid="story-tour-pause"
                 onClick={() => setIsPlaying(!isPlaying)}
                 className="p-1.5 rounded-lg border border-line bg-surface text-ink hover:bg-sunken transition-colors"
                 title={isPlaying ? 'Pause auto-play' : 'Resume auto-play'}
@@ -347,7 +495,6 @@ export function StoryTourOperator() {
                 {isPlaying ? <Pause size={14} /> : <Play size={14} />}
               </button>
 
-              {/* Close Button */}
               <button
                 type="button"
                 onClick={handleFinish}
@@ -359,68 +506,47 @@ export function StoryTourOperator() {
             </div>
           </div>
 
-          {/* Paper-Craft Cartoon Illustration */}
           {Illustration && (
             <div className="flex justify-center py-1">
-              <Illustration className="w-full h-auto max-h-[200px] object-contain rounded-xl select-none" isPlaying={isPlaying} />
+              <Illustration
+                className="w-full h-auto max-h-[180px] object-contain rounded-xl select-none"
+                isPlaying={isPlaying}
+              />
             </div>
           )}
 
-          {/* Staggered Concept Prose */}
           <div className="space-y-2">
             <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-tight text-ink">
-              {currentBeat.subtitle}
+              {currentBeat.title}
             </h2>
-            <p className="text-xs sm:text-sm text-ink leading-relaxed">
+            <p className="text-xs sm:text-sm text-ink leading-relaxed font-medium">
               {currentBeat.conceptStory}
             </p>
             <div className="rounded-xl border border-line bg-sunken/40 p-3 text-xs text-muted">
-              <strong className="text-ink font-semibold">How ProxID solves this: </strong>
+              <strong className="text-ink font-semibold">Turning point: </strong>
               <span>{currentBeat.conceptLesson}</span>
             </div>
           </div>
 
-          {/* Beat Progression Chips */}
-          <div className="flex items-center justify-center gap-1 pt-1 flex-wrap max-w-full">
-            {STORY_BEATS.map((b, idx) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => handleJumpBeat(idx)}
-                className={`h-2 rounded-full transition-all duration-200 ${
-                  storyBeat === idx
-                    ? 'w-5 bg-structural'
-                    : 'w-1.5 bg-line hover:bg-muted/60'
-                }`}
-                title={`Jump to Beat ${idx + 1}: ${b.title}`}
-                aria-label={`Jump to Beat ${idx + 1}: ${b.title}`}
-              />
-            ))}
-          </div>
+          {ActSwitcherBar}
 
-          {/* Controls: Skip, Back, Watch Live */}
           <div className="flex items-center justify-between pt-2 border-t border-line">
             <button
               type="button"
               onClick={handleFinish}
               className="text-xs font-semibold text-muted hover:text-ink hover:underline"
             >
-              Skip to App
+              Skip Tour
             </button>
 
             <div className="flex items-center gap-2">
-              <Button
-                intent="secondary"
-                size="sm"
-                disabled={storyBeat === 0}
-                onClick={handlePrev}
-              >
+              <Button intent="secondary" size="sm" disabled={storyBeat === 0} onClick={handlePrev}>
                 <ArrowLeft size={14} className="mr-1" />
                 Back
               </Button>
               <Button intent="primary" size="sm" onClick={handleNext}>
                 <Sparkles size={14} className="mr-1" />
-                <span>Watch Live in App</span>
+                <span>See Live Scene</span>
                 <ArrowRight size={14} className="ml-1" />
               </Button>
             </div>
@@ -431,16 +557,16 @@ export function StoryTourOperator() {
   }
 
   // -------------------------------------------------------------------------
-  // PHASE B: In-App Live Spotlight Operator View (when storyStep >= 0)
+  // PHASE B: In-App Live Spotlight Operator View (storyStep >= 0)
   // -------------------------------------------------------------------------
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Live Demo: ${currentBeat.title}`}
+      aria-label={`Live Act ${currentBeat.beatIndex}: ${currentBeat.title}`}
+      data-testid="story-tour-spotlight"
       className="fixed inset-0 z-[1100] pointer-events-none select-none"
     >
-      {/* 1. SVG Spotlight Cutout Mask with 300ms Spring Animation */}
       <svg className="fixed inset-0 w-full h-full pointer-events-none" aria-hidden="true">
         <defs>
           <mask id="proxid-story-operator-mask">
@@ -469,17 +595,16 @@ export function StoryTourOperator() {
           width="100%"
           height="100%"
           fill="#1C1B12"
-          fillOpacity="0.75"
+          fillOpacity="0.72"
           mask="url(#proxid-story-operator-mask)"
         />
       </svg>
 
-      {/* 2. Soft Pink Ring that pulses once on arrival around the target */}
       {targetRect && (
         <motion.div
           key={`pulse-${targetKey}`}
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: [0, 1, 0.8, 0], scale: [0.95, 1, 1.05, 1.1] }}
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: [0, 1, 0.8, 0], scale: [0.96, 1, 1.04, 1.08] }}
           transition={{ duration: 0.9, ease: 'easeOut' }}
           className="fixed pointer-events-none z-[1101] rounded-2xl border-2 border-accent ring-4 ring-accent/30"
           style={{
@@ -487,13 +612,11 @@ export function StoryTourOperator() {
             left: targetRect.left - 8,
             width: targetRect.width + 16,
             height: targetRect.height + 16,
-            borderRadius:
-              currentStep?.cutoutShape === 'circle' ? '9999px' : '14px',
+            borderRadius: currentStep?.cutoutShape === 'circle' ? '9999px' : '14px',
           }}
         />
       )}
 
-      {/* 3. Floating Smart Narration Card & Folded-Paper Pointer */}
       {placement && (
         <div
           className="fixed pointer-events-auto z-[1102]"
@@ -503,59 +626,52 @@ export function StoryTourOperator() {
             width: placement.cardWidth,
           }}
         >
-          {/* Folded-Paper Directional Arrow pointing at target */}
           <div style={placement.arrowStyle}>
             <FoldedPaperArrow direction={placement.arrowDirection} accent={true} />
           </div>
 
-          {/* Narration Card Body */}
           <motion.div
             key={`card-${storyBeat}-${storyStep}`}
             initial={shouldReduce ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="rounded-2xl border-2 border-structural bg-surface p-4 shadow-2xl flex flex-col space-y-3"
+            className="rounded-2xl border-2 border-structural bg-surface p-3.5 sm:p-4 shadow-2xl flex flex-col space-y-2.5"
           >
-            {/* Top Bar with Beat/Step Counters & Controls */}
             <div className="flex items-center justify-between border-b border-line pb-2">
               <div className="flex items-center gap-1.5">
                 <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent-ink bg-accent px-1.5 py-0.5 rounded">
-                  BEAT {currentBeat.beatIndex}/23
+                  ACT {currentBeat.beatIndex}/5
                 </span>
                 <span className="font-mono text-[10px] text-muted">
-                  STEP {storyStep + 1}/{currentBeat.steps.length}
+                  SCENE {storyStep + 1}/{currentBeat.steps.length}
                 </span>
                 {isDemoMode && (
                   <span className="font-mono text-[8px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1 py-0.5 bg-accent/10 font-bold">
-                    REC DEMO
+                    REC
                   </span>
                 )}
               </div>
 
               <div className="flex items-center gap-1">
-                {/* Pace Toggle */}
                 <button
                   type="button"
                   onClick={handleTogglePace}
                   className="flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-line bg-page text-[9px] font-mono font-bold text-ink hover:bg-sunken"
-                  title="Toggle recording pace (1.5x Slow vs 1.0x Normal)"
+                  title="Toggle recording pace"
                 >
                   <Gauge size={10} />
                   <span>{pace === 'slow' ? '1.5x' : '1.0x'}</span>
                 </button>
-
-                {/* Pause / Play */}
                 <button
                   type="button"
+                  data-testid="story-tour-pause"
                   onClick={() => setIsPlaying(!isPlaying)}
                   className="p-1 rounded border border-line bg-surface text-ink hover:bg-sunken"
                   title={isPlaying ? 'Pause' : 'Play'}
                 >
                   {isPlaying ? <Pause size={12} /> : <Play size={12} />}
                 </button>
-
-                {/* Skip Tour */}
                 <button
                   type="button"
                   onClick={handleFinish}
@@ -567,9 +683,8 @@ export function StoryTourOperator() {
               </div>
             </div>
 
-            {/* Line-by-line Staggered Narration */}
             <div className="space-y-1.5">
-              <h3 className="font-display text-sm font-bold uppercase tracking-tight text-ink">
+              <h3 className="font-display text-xs sm:text-sm font-bold uppercase tracking-tight text-ink">
                 {currentBeat.title}
               </h3>
 
@@ -578,7 +693,7 @@ export function StoryTourOperator() {
                   key={idx}
                   initial={shouldReduce ? false : { opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.15 * idx, duration: 0.25 }}
+                  transition={{ delay: 0.12 * idx, duration: 0.22 }}
                   className="text-xs text-ink leading-relaxed"
                 >
                   {line}
@@ -586,21 +701,47 @@ export function StoryTourOperator() {
               ))}
 
               {skippedNotice && (
-                <p className="text-[11px] font-mono text-accent italic">
-                  {skippedNotice}
-                </p>
+                <p className="text-[11px] font-mono text-muted italic">{skippedNotice}</p>
               )}
             </div>
 
-            {/* Action Bar: Back, Next Step, Skip */}
+            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+              {STORY_BEATS.map((act, idx) => (
+                <button
+                  key={act.id}
+                  type="button"
+                  onClick={() => handleJumpBeat(idx)}
+                  data-testid={`story-act-tab-${idx + 1}`}
+                  className={`rounded-full px-2 py-0.5 text-[9px] font-mono font-bold transition-colors border ${
+                    storyBeat === idx
+                      ? 'border-structural bg-ink text-page'
+                      : 'border-line bg-page text-muted hover:text-ink hover:border-structural'
+                  }`}
+                >
+                  {idx + 1}.{act.shortLabel}
+                </button>
+              ))}
+            </div>
+
             <div className="flex items-center justify-between pt-2 border-t border-line text-xs">
-              <button
-                type="button"
-                onClick={handleFinish}
-                className="text-[11px] font-medium text-muted hover:text-ink hover:underline"
-              >
-                Skip
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleFinish}
+                  className="text-[11px] font-medium text-muted hover:text-ink hover:underline"
+                >
+                  Skip
+                </button>
+                {storyBeat < STORY_BEATS.length - 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleJumpBeat(storyBeat + 1)}
+                    className="text-[11px] font-mono text-muted hover:text-ink underline"
+                  >
+                    Next Act
+                  </button>
+                )}
+              </div>
 
               <div className="flex items-center gap-1.5">
                 <Button intent="secondary" size="sm" onClick={handlePrev}>
@@ -610,10 +751,10 @@ export function StoryTourOperator() {
                 <Button intent="primary" size="sm" onClick={handleNext}>
                   <span>
                     {storyStep < currentBeat.steps.length - 1
-                      ? 'Next Step'
+                      ? 'Next Scene'
                       : storyBeat < STORY_BEATS.length - 1
-                      ? 'Next Beat'
-                      : 'Finish Tour'}
+                        ? 'Next Act'
+                        : 'Closing Summary'}
                   </span>
                   <ArrowRight size={12} className="ml-0.5" />
                 </Button>
@@ -623,11 +764,10 @@ export function StoryTourOperator() {
         </div>
       )}
 
-      {/* Fallback spinner while polling for element */}
       {isWaitingForElement && !placement && (
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[1103] pointer-events-auto rounded-xl border border-structural bg-surface px-4 py-2 text-xs font-mono font-bold text-ink shadow-lg flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-accent animate-ping" />
-          <span>Navigating to live component...</span>
+          <span>Navigating to {currentStep?.route || 'scene'}...</span>
         </div>
       )}
     </div>

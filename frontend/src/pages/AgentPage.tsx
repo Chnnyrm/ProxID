@@ -507,6 +507,7 @@ export function AgentPage() {
 
         <button
           type="button"
+          data-tour="tour-agent-registry-btn"
           onClick={() => setShowRegistryModal(!showRegistryModal)}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-structural bg-surface hover:bg-sunken text-xs font-semibold text-ink shadow-xs transition-colors"
         >
@@ -518,7 +519,10 @@ export function AgentPage() {
 
       {/* Two-Agent Registry Overview Bar (Consumer B2C + Company B2B) */}
       {registryAgents.data && registryAgents.data.length > 0 && (
-        <div className="px-3 sm:px-4 py-2 border-b border-line bg-page/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div
+          data-tour="tour-registry-bar"
+          className="px-3 sm:px-4 py-2 border-b border-line bg-page/70 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
           <div className="flex flex-wrap items-center gap-2">
             {registryAgents.data.map((ag) => (
               <button
@@ -543,15 +547,24 @@ export function AgentPage() {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => executeCommand('run proxidAI and Apex agent exchange')}
-            disabled={runAgent.isPending}
-            className="inline-flex items-center gap-1 rounded-lg border border-structural bg-surface px-2.5 py-1 text-[11px] font-mono font-semibold text-ink hover:bg-ink hover:text-page transition-colors"
-          >
-            <Sparkles size={12} />
-            <span>Run proxidAI &lt;-&gt; Apex Exchange</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              data-tour="tour-consent"
+              className="rounded-lg border border-line bg-surface px-2 py-1 font-mono text-[10px] text-muted"
+              title="Server-enforced spending cap and human consent gate"
+            >
+              Cap: 5,000 CCD/tx | Consent Gate
+            </span>
+            <button
+              type="button"
+              onClick={() => executeCommand('run proxidAI and Apex agent exchange')}
+              disabled={runAgent.isPending}
+              className="inline-flex items-center gap-1 rounded-lg border border-structural bg-surface px-2.5 py-1 text-[11px] font-mono font-semibold text-ink hover:bg-ink hover:text-page transition-colors"
+            >
+              <Sparkles size={12} />
+              <span>Run proxidAI &lt;-&gt; Apex Exchange</span>
+            </button>
+          </div>
         </div>
       )}
 

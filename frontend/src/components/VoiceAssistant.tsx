@@ -269,7 +269,7 @@ export default function VoiceAssistant() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
-            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[10000] rounded-xl border border-structural bg-ink px-4 py-2.5 text-xs font-semibold text-page shadow-lg"
+            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[710] rounded-xl border border-structural bg-ink px-4 py-2.5 text-xs font-semibold text-page shadow-lg"
           >
             {toastMessage}
           </motion.div>
@@ -297,7 +297,7 @@ export default function VoiceAssistant() {
             draggedRef.current = false
           }, 80)
         }}
-        className="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-[9999] flex items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none"
+        className="fixed bottom-20 right-4 lg:bottom-8 lg:right-8 z-[700] flex items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none"
       >
         <svg width="0" height="0" className="absolute" aria-hidden="true" focusable="false">
           <defs>

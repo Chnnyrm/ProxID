@@ -81,7 +81,10 @@ export function ActivityPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Top Banner / Breadcrumb */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
+      <div
+        data-tour="tour-activity-header"
+        className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6"
+      >
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-structural" />
