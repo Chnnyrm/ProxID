@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....core.container import Container
+from ....core.errors import DependencyUnavailableError, NotConfiguredError
 from ...deps import CurrentUser, get_container, get_current_user, get_db
 
 router = APIRouter()
@@ -71,12 +73,28 @@ async def anchor_pending_audit(
     db: AsyncSession = Depends(get_db),
     container: Container = Depends(get_container),
     current_user: CurrentUser = Depends(get_current_user),
-) -> dict[str, Any]:
+) -> Any:
     """Anchor unanchored audit event hashes onto Concordium testnet via RegisterData transactions."""
-    result = await container.concordium.audit.anchor_pending(db, limit=limit)
+    try:
+        result = await container.concordium.audit.anchor_pending(db, limit=limit)
+    except (NotConfiguredError, DependencyUnavailableError) as exc:
+        await db.rollback()
+        return JSONResponse(
+            status_code=exc.http_status,
+            content={
+                "anchored": 0,
+                "configured": False,
+                "reason": exc.external_message,
+                "error": {
+                    "code": exc.code,
+                    "message": exc.external_message,
+                },
+            },
+        )
     await db.commit()
     return {
         "anchored": result.anchored,
+        "configured": True,
         "batch_reference": result.batch_reference,
         "explorer_url": (
             f"https://ccdexplorer.io/testnet/transaction/{result.batch_reference}"
