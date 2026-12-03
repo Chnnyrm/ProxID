@@ -1,18 +1,18 @@
 /**
- * tourStore.ts - Global state for onboarding tours and the 5-act story demo.
+ * tourStore.ts - Global state for onboarding tours and the 2-act Concordium demo.
  * Pure ASCII only.
  */
 
 import { create } from 'zustand'
 
 export type TourPace = 'normal' | 'slow'
-export const TOTAL_ACTS = 5
+export const TOTAL_ACTS = 2
 
 interface TourState {
   isTourActive: boolean
   tourType: 'quick' | 'story' | null
   storyScene: number // Backwards compatibility alias for current act index
-  storyBeat: number // 0 to 4 (5 narrative acts)
+  storyBeat: number // 0 to 1 (Act 1: Setup 45s, Act 2: Concordium 135s)
   storyStep: number // -1 for Act concept card, 0..N for live steps
   isPlaying: boolean
   pace: TourPace
