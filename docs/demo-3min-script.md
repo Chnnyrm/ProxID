@@ -1,80 +1,65 @@
-# ProxID 3-Minute Demo Recording Script (`?demo=1`)
+# ProxID 3-Minute Concordium & Trusted Agents Script (`?demo=1`)
 
-Open `/services?demo=1` in a clean desktop or mobile browser window. The tour auto-starts at `0:00`, steps cleanly through all 5 acts, displays live pages plus on-chain screenshots & proof hashes, and ends cleanly back on `/services` at `3:00`.
-
-Follow the live `REC DEMO mm:ss / 3:00` timer in the tour header. Read at a steady, conversational pace (`~135 words/min`).
+Open `/services?demo=1` in desktop or `390x844` mobile view. Act 1 runs `0:00 - 0:45` (`45s` setup), Act 2 runs `0:45 - 3:00` (`135s` Concordium proofs), and the tour exits cleanly to `/services`.
 
 ---
 
-### `[0:00 - 0:22]` Act 1: The Problem (22s)
+## ACT 1 - SETUP (`0:00 - 0:45`, 45s)
 
-- **`0:00 - 0:06` (Act 1 Card - Local Trust)**
-  "If a pipe bursts at home today, hiring someone local means letting a stranger through your door and paying upfront, with zero real proof of who they are."
-- **`0:06 - 0:15` (`/map` Live - Real Coordinates & `YOU` Pin)**
-  "Look at the map. Plumbers and trades exist across the city, plotted at their actual coordinates around your `YOU` pin -- not fake rings -- yet you still cannot verify reliability just by looking."
-- **`0:15 - 0:22` (`/map` -> `/services`)**
-  "So first, we built a structured proximity app to turn that chaos into verifiable listings."
-
----
-
-### `[0:22 - 0:54]` Act 2: The App + Full CRUD + Honest Turn (32s)
-
-- **`0:22 - 0:28` (Act 2 Card - Discovery Fixes Chaos)**
-  "ProxID ranks local trades with real photos, transparent NGN pricing, PostGIS distance filters, and full edit and delete controls."
-- **`0:28 - 0:35` (`/services` Ranked Cards)**
-  "Every listing inside your radius displays verified distance and real portfolio images."
-- **`0:35 - 0:42` (`/services` Verified Badges & Full CRUD)**
-  "That Concordium badge proves zero-knowledge adulthood, and owners can edit, pause, or soft-delete with confirmation and Undo while keeping past payment receipts intact."
-- **`0:42 - 0:48` (`/services` Honest Turn on Category Filter)**
-  "Here is the catch though: when water is flooding your kitchen, you do not want to fiddle with category tabs and sliders."
-- **`0:48 - 0:54` (`/services` Offer Service form)**
-  "And a plumber driving across Lagos does not want multi-field forms either. One conversation should do the work."
+- **`0:00 - 0:10` (Problem Card - A Stranger at Your Door)**
+  "When a pipe bursts at home, local marketplaces force you to let a stranger into your house and send money upfront with zero real proof of who they are."
+- **`0:10 - 0:14` (`/map` - Minimal Discovery)**
+  "So we built ProxID at real neighborhood coordinates around your `YOU` pin..."
+- **`0:14 - 0:18` (`/services` - Verified Human Badges)**
+  "...ranking nearby providers who already carry Verified Human badges."
+- **`0:18 - 0:26` (`/agent` - `"my back hurts"` Tool Call & Action Chip)**
+  "And instead of menus, a user tells `proxidAI` 'my back hurts' -- triggering `search_providers`, ranking nearby relief pros, and surfacing a one-tap Hire chip."
+- **`0:26 - 0:32` (`/agent` - Conversation Memory)**
+  "Asking 'what did I just ask?' proves thread memory stays persisted in Postgres across routes."
+- **`0:32 - 0:39` (`/agent` - Consent & Spend Cap)**
+  "Now watch the problem with the agent: as soon as it tries to move money, execution stops at the human consent gate and spend cap."
+- **`0:39 - 0:45` (The Accountability Hinge)**
+  "Because an AI that can spend your money cannot be trusted on our word alone. Everything for the next two minutes and fifteen seconds is verified on Concordium."
 
 ---
 
-### `[0:54 - 1:38]` Act 3: `proxidAI` + Voice + Background Web Push (44s)
+## ACT 2 - CONCORDIUM (`0:45 - 3:00`, 135s)
 
-- **`0:54 - 1:00` (Act 3 Card - `Scene3VoiceScout`)**
-  "So we built `proxidAI`: voice and chat handling symptom search, 26 real tools, memory, and background mobile push."
-- **`1:00 - 1:08` (`/agent` - `"my back hurts"`)**
-  "Watch: I never name a trade category. I say, 'my back hurts', and it maps straight to local physios and massage specialists -- even if the LLM drops and local fallback runs."
-- **`1:08 - 1:16` (`/agent` - `"find me a plumber"`)**
-  "Next, 'find me a plumber' pulls nearby verified pros alongside create, update, close, and delete tools."
-- **`1:16 - 1:23` (`/agent` - `"what did I just ask?"`)**
-  "Thread memory persists in Postgres across navigation and page reloads."
-- **`1:23 - 1:30` (`/services` - Agent Listing)**
-  "Listings or jobs created through the agent show up live right here immediately."
-- **`1:30 - 1:38` (Proof Card - Rich-Media Web Push + `IndexedDB`)**
-  "Even when the browser is closed, our `sw.js` Service Worker reads bearer auth from `IndexedDB` so Android push alerts execute `Apply`, `Approve`, or inline `proxidAI` replies straight from the notification shade."
+- **`0:45 - 0:50` (Act 2 Intro Card - Concordium End-to-End)**
+  "Concordium anchors every single layer: human identity, autonomous agent ownership, sponsored x402 payments, and Article 12 auditability."
 
----
+### `2.1` Identity (`0:50 - 1:22`, 32s)
+- **`0:50 - 1:02` (Evidence Card - SDK Modal, 7 States, Nonce & Deep Link)**
+  "Starting with Concordium ID and Verify and Access: `@concordium/verification-web-ui` tracks all seven wallet SDK states using a domain-bound, 300-second single-use nonce and Android/iOS mobile deep links."
+- **`1:02 - 1:14` (Live `/profile` Verification Card)**
+  "Right here on `/profile`, the live verification panel proves a unique real human who is 18 or older..."
+- **`1:14 - 1:22` (Evidence Card - Zero-Knowledge Proof Boundary)**
+  "...without revealing or storing a legal name, date of birth, or street address -- zero bytes of PII touch our database."
 
-### `[1:38 - 2:02]` Act 4: Why Trust an Unchecked Agent? (24s)
+### `2.2` Agent Identity (`1:22 - 2:00`, 38s)
+- **`1:22 - 1:32` (Evidence Card - Official CIS-8004 Registry `#1421` & `#1600`)**
+  "Second: agent identity. On contract `12802,0` of Concordium's official Agent Registry, both our B2C consumer agent `proxidAI` (`#1421`) and B2B company agent `Apex Facility Services Agent` (`#1600`) are registered under owner `3LGn...tLgXW`."
+- **`1:32 - 1:41` (Evidence Card - Agent Card & Official Detail Page)**
+  "Each token points to its signed JSON Agent Card URL listing skills, owner wallet, MCP tools endpoint, and `concordium-badge/v1` metadata."
+- **`1:41 - 1:51` (Evidence Card - Live 5-Point Verification + Hash Mismatch)**
+  "In the UI, our live 5-point verifier checks contract `12802,0`, Active status, card URL, SHA-256 of served bytes against on-chain `metadata_hash`, and owner -- even flagging legacy hash drift honestly at `4/5` rather than faking a pass."
+- **`1:51 - 2:00` (Evidence Card - MCP Server, `/register-agent` & Verified Badge)**
+  "Registration was built through Concordium's hosted Agent Registry MCP (`build_register`), signed and submitted by our Node `POST /register-agent` service, and surfaced app-wide via the `Verified by Concordium` badge shown on token `#1421`."
 
-- **`1:38 - 1:44` (Act 4 Card - `Scene8AgentConsentGuards`)**
-  "Now pause: if an AI agent can book strangers and trigger spending, why trust it with your money?"
-- **`1:44 - 1:51` (`/agent` - Consent & Spend Caps)**
-  "Server guardrails enforce a 5,000 CCD per-payment cap, a 20,000 CCD daily cap, deny-by-default recipient allowlists, and strict self-pay refusal."
-- **`1:51 - 1:57` (`/agent` - Destructive Confirmation)**
-  "Even asking `proxidAI` to delete open jobs forces it to name exact titles and wait for confirmation."
-- **`1:57 - 2:02` (`/jobs` - Software Limits Need On-Chain Proof)**
-  "Still, app limits are just software promises unless identity, agents, money, and logs live on Concordium."
+### `2.3` Payments (`2:00 - 2:30`, 30s)
+- **`2:00 - 2:10` (Evidence Card - x402 Protocol: HTTP 402 -> Payload -> Settlement)**
+  "Third: payments. Job Rooms use `@x402/concordium` -- the server returns HTTP 402 requirements, binds the canonical SHA-256 human consent hash, and settles on-chain."
+- **`2:10 - 2:21` (Evidence Card - Sponsored 3-Account Tx + Apex Exchange)**
+  "On CCDExplorer you see all three distinct Testnet accounts in action: Sponsor (`3LGn...`) pays the fee, Payer (`4EuB...`) sends `1.000000 CCD`, and Provider (`4nk2...`) receives (`cf44be15...` / `82e63669...`). Our Apex and `proxidAI` exchange routes through this exact x402 Job Room flow."
+- **`2:21 - 2:30` (Evidence Card - Protocol-Level Tokens Honest Scope)**
+  "Protocol-Level Tokens (`USDR`/PLT) were not used on Testnet; instead we built the workshop spend-isolation workaround with a dedicated payer account, 5k/tx and 20k/day caps, and a deny-by-default allowlist."
 
----
+### `2.4` Accountability (`2:30 - 2:50`, 20s)
+- **`2:30 - 2:41` (Evidence Card - EU AI Act Article 12 + GDPR Article 17)**
+  "Fourth: accountability. Every consequential action strips PII, adds a random salt, and anchors SHA-256 hashes with `registerData` -- including batch `a122fabc...` anchoring 50 records. Under GDPR Article 17, deleting the off-chain row makes the on-chain hash unrecoverable."
+- **`2:41 - 2:50` (Evidence Card - Agent IDP Honest Boundary)**
+  "Finally, Concordium Agent IDP is DevNet-only and was not available on Testnet, so our agents operate with explicit CIS-8004 ownership and server spend caps."
 
-### `[2:02 - 3:00]` Act 5: Every Concordium Solution + Honest Close (58s)
-
-- **`2:02 - 2:07` (Act 5 Card - `Scene6ConcordiumSettlement`)**
-  "Concordium anchors every layer end-to-end."
-- **`2:07 - 2:15` (Proof Card + `/profile` - ZK Proof)**
-  "Both clients and providers verify unique human personhood and 18+ age using Concordium ZK proofs -- domain-bound with 300-second single-use nonces, deep links, and zero raw ID storage."
-- **`2:15 - 2:22` (`/agent` - Dual CIS-8004 Overview)**
-  "In `/agent`, our consumer agent `proxidAI` (#1421) and Apex Facility Services Agent (#1600) run a live 5-point check including SHA-256 tamper detection."
-- **`2:22 - 2:31` (Proof Card - Official Concordium Registry)**
-  "Here are the official CIS-8004 Testnet registry pages on contract `12802,0`, showing both agents minted under owner `3LGn...tLgXW` via our Node `POST /register-agent` service."
-- **`2:31 - 2:41` (Proof Card - Three-Account x402 Settlement)**
-  "In Job Rooms, HTTP 402 payments settle over `@x402/concordium` across three separate accounts: sponsor pays gas, payer sends 1 CCD, and provider receives funds -- verifiable on CCDExplorer."
-- **`2:41 - 2:50` (Proof Card + `/activity` - Article 12 & GDPR Art. 17)**
-  "Every consequential action strips PII, salts the payload digest, and anchors Article 12 proofs on-chain with `RegisterData` (`60+` rows anchored in Testnet batches)."
-- **`2:50 - 3:00` (Closing Honesty Card -> `/services`)**
-  "Everything green here runs live on Concordium Testnet right now; hardware key custody and peer-to-peer vouching contracts are our honest Mainnet roadmap. Thanks for watching ProxID."
+### `2.5` The Closing (`2:50 - 3:00`, 10s)
+- **`2:50 - 3:00` (Closing Card -> `/services`)**
+  "Everything green here runs on Concordium testnet today. These are the transactions. This is the registry. This is the identity. Nothing here is a mockup."

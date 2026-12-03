@@ -77,7 +77,7 @@ export function ProfileToursCard() {
                 <span>Story Demo (Live In-App)</span>
               </div>
               <p className="text-xs text-muted leading-relaxed">
-                Comprehensive 23-beat live walkthrough operating the real app, spotlighting all 12 agent capabilities and 11 Concordium features.
+                Two-act live Concordium walkthrough (`0:45` Setup + `2:15` Concordium) operating the app and surfacing every on-chain identity, CIS-8004, x402, and Article 12 artefact.
               </p>
             </div>
 
