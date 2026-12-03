@@ -1164,3 +1164,400 @@ export function Scene8AgentConsentGuards({
     </motion.svg>
   )
 }
+
+/** Scene 9: Ada speaks once and proxidAI replaces menu hunting with an instant Hire action */
+export function Scene9AgentToTheRescue({
+  className = 'w-full h-auto max-w-sm',
+  width = 360,
+  height = 220,
+}: SceneProps) {
+  const shouldReduce = useReducedMotion() ?? false
+
+  return (
+    <motion.svg
+      viewBox="0 0 360 220"
+      width={width}
+      height={height}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-label="Scene 9: Agent Replaces Forms"
+    >
+      <defs>
+        <filter id="paper-shadow-9" x="-5%" y="-5%" width="110%" height="110%">
+          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#474329" floodOpacity="0.12" />
+        </filter>
+      </defs>
+
+      <rect x="15" y="15" width="330" height="190" rx="16" fill="#F0E5DB" stroke="#474329" strokeWidth="2.5" filter="url(#paper-shadow-9)" />
+
+      {/* Ada talking */}
+      <motion.g
+        initial={shouldReduce ? false : { opacity: 0, x: -16 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.4, ease: paperEase }}
+      >
+        <path d="M36 168 Q36 122 68 122 Q100 122 100 168 Z" fill="#FC75B4" stroke="#474329" strokeWidth="2.5" />
+        <circle cx="68" cy="100" r="22" fill="#FAF4ED" stroke="#474329" strokeWidth="2.5" />
+        <circle cx="68" cy="70" r="10" fill="#474329" />
+        <circle cx="61" cy="96" r="2.5" fill="#474329" />
+        <circle cx="75" cy="96" r="2.5" fill="#474329" />
+        <path d="M62 107 Q68 113 74 107" stroke="#474329" strokeWidth="2" strokeLinecap="round" />
+
+        <rect x="26" y="24" width="116" height="30" rx="10" fill="#FAF4ED" stroke="#474329" strokeWidth="2" />
+        <text x="84" y="43" fill="#474329" fontSize="10" fontWeight="bold" textAnchor="middle">
+          "My back hurts!"
+        </text>
+      </motion.g>
+
+      {/* Kinetic lightning arrow */}
+      <motion.path
+        d="M112 96 H156"
+        stroke="#FC75B4"
+        strokeWidth="3.5"
+        strokeDasharray="6 4"
+        animate={shouldReduce ? undefined : { strokeDashoffset: [20, 0] }}
+        transition={{ duration: 1.2, repeat: Infinity, ease: 'linear' }}
+      />
+      <path d="M150 90 L162 96 L150 102 Z" fill="#FC75B4" />
+
+      {/* proxidAI bot flying into action */}
+      <motion.g
+        animate={shouldReduce ? undefined : { y: [-3, 3, -3] }}
+        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+      >
+        <rect x="166" y="70" width="66" height="62" rx="14" fill="#FAF4ED" stroke="#474329" strokeWidth="2.5" />
+        <line x1="199" y1="70" x2="199" y2="54" stroke="#474329" strokeWidth="2.5" />
+        <circle cx="199" cy="50" r="5" fill="#FC75B4" />
+        <rect x="176" y="83" width="46" height="20" rx="7" fill="#474329" />
+        <circle cx="189" cy="93" r="3" fill="#FC75B4" />
+        <circle cx="209" cy="93" r="3" fill="#FC75B4" />
+        <text x="199" y="121" fill="#474329" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+          proxidAI
+        </text>
+      </motion.g>
+
+      {/* Instant Pro Hire Output Card */}
+      <motion.g
+        initial={shouldReduce ? false : { opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ delay: 0.25, duration: 0.45, ease: paperEase }}
+      >
+        <rect x="246" y="54" width="84" height="106" rx="12" fill="#FAF4ED" stroke="#474329" strokeWidth="2.5" />
+        <rect x="255" y="64" width="66" height="22" rx="6" fill="#FC75B4" />
+        <text x="288" y="78" fill="#474329" fontSize="8" fontWeight="bold" textAnchor="middle">
+          0.17 KM
+        </text>
+        <text x="288" y="102" fill="#474329" fontSize="8" fontWeight="bold" textAnchor="middle">
+          Kosi Adeyemi
+        </text>
+        <text x="288" y="114" fill="#474329" fontSize="7" fontFamily="monospace" textAnchor="middle">
+          NGN 15,000
+        </text>
+        <rect x="256" y="126" width="64" height="22" rx="6" fill="#474329" />
+        <text x="288" y="140" fill="#FAF4ED" fontSize="8" fontWeight="bold" textAnchor="middle">
+          HIRE NOW
+        </text>
+      </motion.g>
+    </motion.svg>
+  )
+}
+
+/** Scene 10: Dual CIS-8004 Agents (#1421 & #1600) leashed on-chain to Owner 3LGn...tLgXW */
+export function Scene10Cis8004AgentOwner({
+  className = 'w-full h-auto max-w-sm',
+  width = 360,
+  height = 220,
+}: SceneProps) {
+  const shouldReduce = useReducedMotion() ?? false
+
+  return (
+    <motion.svg
+      viewBox="0 0 360 220"
+      width={width}
+      height={height}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-label="Scene 10: CIS-8004 Dual Agent Ownership"
+    >
+      <defs>
+        <filter id="paper-shadow-10" x="-5%" y="-5%" width="110%" height="110%">
+          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#474329" floodOpacity="0.12" />
+        </filter>
+      </defs>
+
+      <rect x="15" y="15" width="330" height="190" rx="16" fill="#F0E5DB" stroke="#474329" strokeWidth="2.5" filter="url(#paper-shadow-10)" />
+
+      {/* Top Owner Anchor Bar */}
+      <rect x="92" y="28" width="176" height="34" rx="10" fill="#474329" />
+      <text x="180" y="43" fill="#FC75B4" fontSize="7" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        CIS-8004 // CONTRACT 12802,0
+      </text>
+      <text x="180" y="55" fill="#FAF4ED" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        OWNER: 3LGn...tLgXW
+      </text>
+
+      {/* Chain lines to left and right bots */}
+      <motion.path
+        d="M140 62 L92 92 M220 62 L268 92"
+        stroke="#FC75B4"
+        strokeWidth="3"
+        strokeDasharray="5 4"
+        animate={shouldReduce ? undefined : { strokeDashoffset: [18, 0] }}
+        transition={{ duration: 1.5, repeat: Infinity, ease: 'linear' }}
+      />
+
+      {/* Left Bot: proxidAI #1421 */}
+      <rect x="40" y="92" width="108" height="92" rx="12" fill="#FAF4ED" stroke="#474329" strokeWidth="2.5" />
+      <rect x="64" y="102" width="60" height="22" rx="7" fill="#474329" />
+      <circle cx="82" cy="113" r="3" fill="#FC75B4" />
+      <circle cx="106" cy="113" r="3" fill="#FC75B4" />
+      <text x="94" y="140" fill="#474329" fontSize="9" fontWeight="bold" textAnchor="middle">
+        proxidAI (B2C)
+      </text>
+      <rect x="54" y="148" width="80" height="22" rx="7" fill="#FC75B4" />
+      <text x="94" y="162" fill="#474329" fontSize="9" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        TOKEN #1421
+      </text>
+
+      {/* Right Bot: Apex #1600 */}
+      <rect x="212" y="92" width="108" height="92" rx="12" fill="#FAF4ED" stroke="#474329" strokeWidth="2.5" />
+      <rect x="236" y="102" width="60" height="22" rx="7" fill="#474329" />
+      <circle cx="254" cy="113" r="3" fill="#34D399" />
+      <circle cx="278" cy="113" r="3" fill="#34D399" />
+      <text x="266" y="140" fill="#474329" fontSize="9" fontWeight="bold" textAnchor="middle">
+        Apex Agent (B2B)
+      </text>
+      <rect x="226" y="148" width="80" height="22" rx="7" fill="#474329" />
+      <text x="266" y="162" fill="#FAF4ED" fontSize="9" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        TOKEN #1600
+      </text>
+    </motion.svg>
+  )
+}
+
+/** Scene 11: Three-Role Sponsored x402 Relay (Sponsor pays gas -> Payer sends -> Provider settles) */
+export function Scene11ThreeRoleRelay({
+  className = 'w-full h-auto max-w-sm',
+  width = 360,
+  height = 220,
+}: SceneProps) {
+  const shouldReduce = useReducedMotion() ?? false
+
+  return (
+    <motion.svg
+      viewBox="0 0 360 220"
+      width={width}
+      height={height}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-label="Scene 11: 3-Role Sponsored x402 Transfer"
+    >
+      <defs>
+        <filter id="paper-shadow-11" x="-5%" y="-5%" width="110%" height="110%">
+          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#474329" floodOpacity="0.12" />
+        </filter>
+      </defs>
+
+      <rect x="15" y="15" width="330" height="190" rx="16" fill="#F0E5DB" stroke="#474329" strokeWidth="2.5" filter="url(#paper-shadow-11)" />
+
+      {/* Top banner */}
+      <rect x="75" y="28" width="210" height="24" rx="7" fill="#474329" />
+      <text x="180" y="43" fill="#FAF4ED" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        3 DISTINCT TESTNET ACCOUNTS // X402
+      </text>
+
+      {/* Node 1: Sponsor */}
+      <rect x="28" y="76" width="88" height="92" rx="12" fill="#FAF4ED" stroke="#474329" strokeWidth="2" />
+      <circle cx="72" cy="98" r="13" fill="#FC75B4" />
+      <text x="72" y="102" fill="#474329" fontSize="8" fontWeight="bold" textAnchor="middle">
+        GAS
+      </text>
+      <text x="72" y="128" fill="#474329" fontSize="8" fontWeight="bold" textAnchor="middle">
+        SPONSOR
+      </text>
+      <text x="72" y="142" fill="#474329" fontSize="7" fontFamily="monospace" textAnchor="middle">
+        3LGn...
+      </text>
+      <text x="72" y="156" fill="#FC75B4" fontSize="7" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        PAYS FEE
+      </text>
+
+      {/* Node 2: Payer */}
+      <rect x="136" y="76" width="88" height="92" rx="12" fill="#FC75B4" stroke="#474329" strokeWidth="2.5" />
+      <circle cx="180" cy="98" r="13" fill="#FAF4ED" />
+      <text x="180" y="102" fill="#474329" fontSize="8" fontWeight="bold" textAnchor="middle">
+        1 CCD
+      </text>
+      <text x="180" y="128" fill="#474329" fontSize="8" fontWeight="bold" textAnchor="middle">
+        PAYER
+      </text>
+      <text x="180" y="142" fill="#474329" fontSize="7" fontFamily="monospace" textAnchor="middle">
+        4EuB...
+      </text>
+      <text x="180" y="156" fill="#474329" fontSize="7" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        0 FEE COST
+      </text>
+
+      {/* Node 3: Provider */}
+      <rect x="244" y="76" width="88" height="92" rx="12" fill="#FAF4ED" stroke="#474329" strokeWidth="2" />
+      <circle cx="288" cy="98" r="13" fill="#34D399" />
+      <path d="M283 98 L286 101 L294 94" stroke="#474329" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="288" y="128" fill="#474329" fontSize="8" fontWeight="bold" textAnchor="middle">
+        PROVIDER
+      </text>
+      <text x="288" y="142" fill="#474329" fontSize="7" fontFamily="monospace" textAnchor="middle">
+        4nk2...
+      </text>
+      <text x="288" y="156" fill="#059669" fontSize="7" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        SETTLED
+      </text>
+
+      {/* Moving transfer arrows */}
+      <motion.path
+        d="M118 122 H134 M226 122 H242"
+        stroke="#474329"
+        strokeWidth="3"
+        strokeLinecap="round"
+        animate={shouldReduce ? undefined : { opacity: [0.4, 1, 0.4] }}
+        transition={{ duration: 1.1, repeat: Infinity }}
+      />
+    </motion.svg>
+  )
+}
+
+/** Scene 12: GDPR PII Shredder + Article 12 RegisterData Hash Stamp */
+export function Scene12AuditShredder({
+  className = 'w-full h-auto max-w-sm',
+  width = 360,
+  height = 220,
+}: SceneProps) {
+  const shouldReduce = useReducedMotion() ?? false
+
+  return (
+    <motion.svg
+      viewBox="0 0 360 220"
+      width={width}
+      height={height}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-label="Scene 12: EU AI Act Article 12 and GDPR Article 17"
+    >
+      <defs>
+        <filter id="paper-shadow-12" x="-5%" y="-5%" width="110%" height="110%">
+          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#474329" floodOpacity="0.12" />
+        </filter>
+      </defs>
+
+      <rect x="15" y="15" width="330" height="190" rx="16" fill="#F0E5DB" stroke="#474329" strokeWidth="2.5" filter="url(#paper-shadow-12)" />
+
+      {/* Left: Paper PII entering Shredder */}
+      <motion.g
+        animate={shouldReduce ? undefined : { y: [0, 8, 0] }}
+        transition={{ duration: 2.0, repeat: Infinity, ease: 'easeInOut' }}
+      >
+        <rect x="46" y="42" width="76" height="54" rx="8" fill="#FAF4ED" stroke="#474329" strokeWidth="2" />
+        <text x="84" y="64" fill="#474329" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+          NAME + PII
+        </text>
+        <text x="84" y="78" fill="#FC75B4" fontSize="7" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+          SCRUBBED
+        </text>
+      </motion.g>
+
+      <rect x="36" y="96" width="96" height="62" rx="10" fill="#474329" />
+      <text x="84" y="124" fill="#FAF4ED" fontSize="9" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        GDPR ART. 17
+      </text>
+      <text x="84" y="139" fill="#FC75B4" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        SHRED + SALT
+      </text>
+
+      {/* Arrow into On-Chain Block */}
+      <path d="M138 126 H186" stroke="#FC75B4" strokeWidth="3.5" strokeDasharray="6 4" />
+      <path d="M180 120 L192 126 L180 132 Z" fill="#FC75B4" />
+
+      {/* Right: Immutable On-Chain Hash Block */}
+      <rect x="196" y="54" width="128" height="114" rx="14" fill="#FAF4ED" stroke="#474329" strokeWidth="2.5" />
+      <rect x="208" y="66" width="104" height="22" rx="6" fill="#FC75B4" />
+      <text x="260" y="80" fill="#474329" fontSize="8" fontWeight="bold" textAnchor="middle">
+        REGISTERDATA
+      </text>
+      <text x="260" y="110" fill="#474329" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        32-BYTE HASH
+      </text>
+      <text x="260" y="126" fill="#474329" fontSize="7" fontFamily="monospace" textAnchor="middle">
+        a122fabc...e2e6bf
+      </text>
+      <text x="260" y="150" fill="#059669" fontSize="8" fontWeight="bold" textAnchor="middle">
+        UNRECOVERABLE PII
+      </text>
+    </motion.svg>
+  )
+}
+
+/** Scene 13: Friendly Inspector Bot separating Live Testnet vs Explicit DevNet/Unused Scope */
+export function Scene13HonestBoundary({
+  className = 'w-full h-auto max-w-sm',
+  width = 360,
+  height = 220,
+}: SceneProps) {
+  const shouldReduce = useReducedMotion() ?? false
+
+  return (
+    <motion.svg
+      viewBox="0 0 360 220"
+      width={width}
+      height={height}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-label="Scene 13: Honest Scope Inspection"
+    >
+      <defs>
+        <filter id="paper-shadow-13" x="-5%" y="-5%" width="110%" height="110%">
+          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#474329" floodOpacity="0.12" />
+        </filter>
+      </defs>
+
+      <rect x="15" y="15" width="330" height="190" rx="16" fill="#F0E5DB" stroke="#474329" strokeWidth="2.5" filter="url(#paper-shadow-13)" />
+
+      {/* Inspector Bot left */}
+      <motion.g
+        animate={shouldReduce ? undefined : { rotate: [-2, 2, -2] }}
+        transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+        style={{ originX: '84px', originY: '120px' }}
+      >
+        <rect x="44" y="68" width="76" height="82" rx="14" fill="#FAF4ED" stroke="#474329" strokeWidth="2.5" />
+        <line x1="82" y1="68" x2="82" y2="52" stroke="#474329" strokeWidth="2.5" />
+        <circle cx="82" cy="48" r="5" fill="#FC75B4" />
+        <rect x="54" y="82" width="56" height="22" rx="8" fill="#474329" />
+        <circle cx="70" cy="93" r="3" fill="#FC75B4" />
+        <circle cx="94" cy="93" r="3" fill="#FC75B4" />
+        <text x="82" y="132" fill="#474329" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+          NO MOCKS
+        </text>
+      </motion.g>
+
+      {/* Honest Checklist Board right */}
+      <rect x="142" y="42" width="182" height="136" rx="12" fill="#FAF4ED" stroke="#474329" strokeWidth="2.5" />
+      <rect x="154" y="54" width="158" height="26" rx="6" fill="#474329" />
+      <text x="233" y="70" fill="#FAF4ED" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
+        TESTNET HONEST LEDGER
+      </text>
+      <text x="158" y="102" fill="#059669" fontSize="9" fontWeight="bold">
+        [+] ZK + CIS-8004 + x402 Live
+      </text>
+      <text x="158" y="126" fill="#474329" fontSize="8" fontWeight="bold">
+        [-] PLT: Native CCD + Caps
+      </text>
+      <text x="158" y="150" fill="#474329" fontSize="8" fontWeight="bold">
+        [-] Agent IDP: DevNet Only
+      </text>
+    </motion.svg>
+  )
+}
+

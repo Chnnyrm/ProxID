@@ -18,6 +18,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock3,
+  ExternalLink,
   Gauge,
   Pause,
   Play,
@@ -387,6 +388,7 @@ export function StoryTourOperator() {
   // -------------------------------------------------------------------------
   if (currentStep?.isEvidenceCard && currentStep.evidence) {
     const ev = currentStep.evidence
+    const StepScene = ev.illustrationComponent
     return (
       <div
         role="dialog"
@@ -395,23 +397,20 @@ export function StoryTourOperator() {
         data-testid="story-tour-evidence-card"
         className="fixed inset-0 z-[1200] flex items-center justify-center p-2.5 sm:p-5 bg-black/75 backdrop-blur-xs select-none"
       >
-        <div className="relative w-full max-w-2xl rounded-2xl border-2 border-structural bg-surface p-3.5 sm:p-5 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-fade-rise">
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider text-accent-ink bg-accent px-2 py-0.5 rounded-md">
+        <div className="relative w-full max-w-xl rounded-2xl border-2 border-structural bg-surface p-3.5 sm:p-5 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-fade-rise">
+          <div className="shrink-0 flex items-center justify-between gap-2 border-b border-line pb-2.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="whitespace-nowrap shrink-0 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider text-accent-ink bg-accent px-2 py-0.5 rounded-md">
                 {currentBeat.actLabel}
               </span>
-              <span className="font-mono text-[10px] text-muted uppercase">
-                ON-CHAIN &amp; LIVE PROOF
-              </span>
               {isDemoMode && (
-                <span className="font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
-                  REC DEMO {cueLabel}
+                <span className="whitespace-nowrap shrink-0 font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
+                  REC {cueLabel}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={handleTogglePace}
@@ -442,29 +441,25 @@ export function StoryTourOperator() {
           </div>
 
           <div className="flex-1 overflow-y-auto py-2.5 space-y-2.5 pr-0.5">
-            <div className="space-y-1.5">
+            {StepScene && (
+              <div className="w-full rounded-xl bg-page/70 border border-line px-2 py-1 flex justify-center">
+                <StepScene className="w-full max-w-[310px] h-auto" />
+              </div>
+            )}
+
+            <div className="space-y-1 text-center sm:text-left">
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
                 {ev.sectionLabel}
               </div>
               <h2 className="font-display text-base sm:text-xl font-bold uppercase tracking-tight text-ink leading-tight">
                 {ev.headline}
               </h2>
-              <div className="flex flex-wrap gap-1.5">
-                {ev.badges.map((b) => (
-                  <span
-                    key={b}
-                    className="rounded-full border border-structural/40 bg-page px-2 py-0.5 font-mono text-[10px] font-semibold text-ink"
-                  >
-                    {b}
-                  </span>
-                ))}
-              </div>
-              <p className="text-xs text-ink/90 leading-relaxed">{ev.summary}</p>
+              <p className="text-xs text-ink/90 leading-snug">{ev.summary}</p>
             </div>
 
             {ev.artefactBanner && (
               <div
-                className={`rounded-xl border-2 p-3 space-y-1.5 ${
+                className={`rounded-xl border-2 p-2.5 space-y-1 ${
                   ev.artefactBanner.tone === 'live'
                     ? 'border-emerald-600/40 bg-emerald-50/40'
                     : ev.artefactBanner.tone === 'warning'
@@ -472,7 +467,7 @@ export function StoryTourOperator() {
                       : 'border-dashed border-structural bg-sunken/40'
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink">
                     {ev.artefactBanner.badgeLabel}
                   </span>
@@ -483,23 +478,23 @@ export function StoryTourOperator() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-ink leading-relaxed font-medium">
+                <p className="text-[11px] text-ink leading-snug font-medium">
                   {ev.artefactBanner.statement}
                 </p>
               </div>
             )}
 
             {ev.images.length > 0 && (
-              <div className="grid grid-cols-1 gap-2.5">
+              <div className="grid grid-cols-1 gap-2">
                 {ev.images.map((img) => (
                   <figure
                     key={img.src}
-                    className="rounded-xl border border-line bg-page p-2 flex flex-col gap-1.5"
+                    className="rounded-xl border border-line bg-page p-1.5 sm:p-2 flex flex-col gap-1"
                   >
                     <img
                       src={img.src}
                       alt={img.alt}
-                      className="w-full max-h-[250px] sm:max-h-[320px] object-contain rounded-lg bg-surface"
+                      className="w-full max-h-[240px] sm:max-h-[300px] object-contain rounded-lg bg-surface"
                     />
                     <figcaption className="text-[10px] font-mono text-muted leading-snug text-center">
                       {img.caption}
@@ -510,54 +505,42 @@ export function StoryTourOperator() {
             )}
 
             {ev.comparison && (
-              <div className="grid grid-cols-1 gap-2">
-                <div className="rounded-xl border border-emerald-600/40 bg-page p-2.5 space-y-1">
-                  <div className="font-mono text-[10px] font-bold uppercase text-emerald-700">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-emerald-600/40 bg-page p-2 space-y-1">
+                  <div className="font-mono text-[9px] font-bold uppercase text-emerald-700">
                     {ev.comparison.leftTitle}
                   </div>
-                  <ul className="space-y-0.5 text-xs text-ink">
+                  <div className="space-y-0.5 text-[11px] font-medium text-ink">
                     {ev.comparison.leftItems.map((item) => (
-                      <li key={item}>- {item}</li>
+                      <div key={item}>+ {item}</div>
                     ))}
-                  </ul>
+                  </div>
                 </div>
-                <div className="rounded-xl border border-structural/40 bg-sunken/40 p-2.5 space-y-1">
-                  <div className="font-mono text-[10px] font-bold uppercase text-ink">
+                <div className="rounded-xl border border-structural/40 bg-sunken/40 p-2 space-y-1">
+                  <div className="font-mono text-[9px] font-bold uppercase text-ink">
                     {ev.comparison.rightTitle}
                   </div>
-                  <ul className="space-y-0.5 text-xs text-ink">
+                  <div className="space-y-0.5 text-[11px] font-medium text-muted">
                     {ev.comparison.rightItems.map((item) => (
-                      <li key={item}>- {item}</li>
+                      <div key={item}>x {item}</div>
                     ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {ev.codeBlock && (
-              <div className="rounded-xl border border-line bg-sunken/50 p-2.5 space-y-1">
-                <div className="font-mono text-[9px] font-bold uppercase text-muted">
-                  {ev.codeBlock.label}
-                </div>
-                <pre className="font-mono text-[11px] text-ink whitespace-pre-wrap break-words leading-relaxed">
-                  {ev.codeBlock.content}
-                </pre>
-              </div>
-            )}
-
-            {ev.facts.length > 0 && (
-              <div className="grid grid-cols-1 gap-1.5">
-                {ev.facts.map((fact) => (
-                  <div
-                    key={fact.label}
-                    className="rounded-xl border border-line bg-sunken/40 px-2.5 py-2 text-[11px]"
-                  >
-                    <div className="font-mono font-bold uppercase text-[9px] text-muted">
-                      {fact.label}
-                    </div>
-                    <div className="font-mono font-semibold text-ink break-words">{fact.value}</div>
                   </div>
-                ))}
+                </div>
+              </div>
+            )}
+
+            {ev.externalLink && (
+              <div className="flex justify-center pt-0.5">
+                <a
+                  href={ev.externalLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-structural bg-page px-3 py-1 text-[10px] font-mono font-bold text-ink hover:bg-sunken transition-colors"
+                >
+                  <img src="/brands/concordium.svg" alt="Concordium" className="h-3 w-3" />
+                  <span>{ev.externalLink.label}</span>
+                  <ExternalLink size={11} />
+                </a>
               </div>
             )}
           </div>
@@ -616,16 +599,13 @@ export function StoryTourOperator() {
       >
         <div className="relative w-full max-w-2xl rounded-2xl border-2 border-structural bg-surface p-3.5 sm:p-5 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-fade-rise">
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold uppercase tracking-wider text-accent-ink bg-accent px-2 py-0.5 rounded-md">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="whitespace-nowrap shrink-0 font-mono text-xs font-bold uppercase tracking-wider text-accent-ink bg-accent px-2 py-0.5 rounded-md">
                 {currentBeat.actLabel}
               </span>
-              <span className="font-mono text-[11px] uppercase tracking-wider text-muted">
-                Closing Honesty Card
-              </span>
               {isDemoMode && (
-                <span className="font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
-                  REC DEMO {cueLabel}
+                <span className="whitespace-nowrap shrink-0 font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
+                  REC {cueLabel}
                 </span>
               )}
             </div>
@@ -721,13 +701,13 @@ export function StoryTourOperator() {
       >
         <div className="relative w-full max-w-lg rounded-2xl border-2 border-structural bg-surface p-4 sm:p-6 shadow-2xl flex flex-col space-y-4 max-h-[94vh] overflow-y-auto animate-fade-rise">
           <div className="flex items-center justify-between border-b border-line pb-3">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold uppercase tracking-wider text-accent-ink bg-accent px-2 py-0.5 rounded-md">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="whitespace-nowrap shrink-0 font-mono text-xs font-bold uppercase tracking-wider text-accent-ink bg-accent px-2 py-0.5 rounded-md">
                 {currentBeat.actLabel}
               </span>
               {isDemoMode && (
-                <span className="font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
-                  REC DEMO {cueLabel}
+                <span className="whitespace-nowrap shrink-0 font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
+                  REC {cueLabel}
                 </span>
               )}
             </div>
@@ -878,11 +858,19 @@ export function StoryTourOperator() {
       {placement && (
         <div
           className="fixed pointer-events-auto z-[1102]"
-          style={{
-            top: placement.cardTop,
-            left: placement.cardLeft,
-            width: placement.cardWidth,
-          }}
+          style={
+            placement.cardBottom !== undefined
+              ? {
+                  bottom: placement.cardBottom,
+                  left: placement.cardLeft,
+                  width: placement.cardWidth,
+                }
+              : {
+                  top: placement.cardTop,
+                  left: placement.cardLeft,
+                  width: placement.cardWidth,
+                }
+          }
         >
           <div style={placement.arrowStyle}>
             <FoldedPaperArrow direction={placement.arrowDirection} accent={true} />
@@ -896,22 +884,22 @@ export function StoryTourOperator() {
             transition={{ duration: 0.2 }}
             className="rounded-2xl border-2 border-structural bg-surface p-3 sm:p-3.5 shadow-2xl flex flex-col space-y-2"
           >
-            <div className="flex items-center justify-between border-b border-line pb-2">
-              <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent-ink bg-accent px-1.5 py-0.5 rounded">
+            <div className="flex items-center justify-between gap-1.5 border-b border-line pb-2">
+              <div className="flex items-center gap-1 min-w-0">
+                <span className="whitespace-nowrap shrink-0 font-mono text-[10px] font-bold uppercase tracking-wider text-accent-ink bg-accent px-1.5 py-0.5 rounded">
                   ACT {currentBeat.beatIndex}/{STORY_BEATS.length}
                 </span>
-                <span className="font-mono text-[10px] text-muted">
-                  SCENE {storyStep + 1}/{currentBeat.steps.length}
+                <span className="whitespace-nowrap shrink-0 font-mono text-[10px] text-muted">
+                  {storyStep + 1}/{currentBeat.steps.length}
                 </span>
                 {isDemoMode && (
-                  <span className="font-mono text-[8px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1 py-0.5 bg-accent/10 font-bold">
+                  <span className="whitespace-nowrap shrink-0 font-mono text-[8px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1 py-0.5 bg-accent/10 font-bold">
                     REC {cueLabel}
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={handleTogglePace}
@@ -942,9 +930,17 @@ export function StoryTourOperator() {
             </div>
 
             <div className="space-y-1.5">
-              <h3 className="font-display text-xs sm:text-sm font-bold uppercase tracking-tight text-ink">
-                {currentBeat.title}
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-xs sm:text-sm font-bold uppercase tracking-tight text-ink">
+                  {currentStep?.stepTitle || currentBeat.title}
+                </h3>
+                {currentStep?.showConcordiumBadge && (
+                  <span className="whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded-full border border-structural bg-page px-2 py-0.5 text-[9px] font-mono font-bold text-ink">
+                    <img src="/brands/concordium.svg" alt="Concordium" className="h-3 w-3" />
+                    Verified
+                  </span>
+                )}
+              </div>
 
               {currentStep?.narration.map((line, idx) => (
                 <motion.p

@@ -15,12 +15,13 @@ describe('calculateCardPlacement', () => {
 
     const result = calculateCardPlacement(target, 1440, 900, false)
     expect(result.arrowDirection).toBe('up')
-    expect(result.cardTop).toBeGreaterThanOrEqual(target.bottom)
+    expect(result.cardTop).toBeGreaterThanOrEqual(target.bottom + 36)
+    expect(result.arrowStyle.top).toBe(-42)
     expect(result.cardLeft).toBeGreaterThanOrEqual(12)
     expect(result.cardLeft + result.cardWidth).toBeLessThanOrEqual(1440 - 12)
   })
 
-  it('places card above target when ample space exists above but tight below', () => {
+  it('places card above target with arrow clearance when space exists above', () => {
     // Target near bottom of viewport
     const target = {
       left: 600,
@@ -33,7 +34,9 @@ describe('calculateCardPlacement', () => {
 
     const result = calculateCardPlacement(target, 1440, 900, false)
     expect(result.arrowDirection).toBe('down')
-    expect(result.cardTop + 220).toBeLessThanOrEqual(target.top)
+    expect(result.cardBottom).toBeDefined()
+    expect(900 - (result.cardBottom ?? 0)).toBeLessThanOrEqual(target.top - 36)
+    expect(result.arrowStyle.bottom).toBe(-42)
     expect(result.cardLeft).toBeGreaterThanOrEqual(12)
     expect(result.cardLeft + result.cardWidth).toBeLessThanOrEqual(1440 - 12)
   })
