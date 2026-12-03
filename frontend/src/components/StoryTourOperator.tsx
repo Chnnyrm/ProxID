@@ -39,6 +39,22 @@ import { calculateCardPlacement, type CardPlacementResult } from '@/lib/tourPlac
 import { useAuthStore } from '@/store/authStore'
 import { useTourStore } from '@/store/tourStore'
 
+/**
+ * Navigation renders desktop sidebar and mobile tab bar items with matching
+ * `data-tour` attributes. Skip hidden (`0x0`) responsive duplicates so mobile
+ * spotlights lock onto the visible tab bar instead of `(0, 0)`.
+ */
+function queryVisibleTourTarget(selector: string): Element | null {
+  const candidates = document.querySelectorAll(selector)
+  for (const el of candidates) {
+    const r = el.getBoundingClientRect()
+    if (r.width > 0 && r.height > 0) {
+      return el
+    }
+  }
+  return null
+}
+
 export function StoryTourOperator() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -201,11 +217,11 @@ export function StoryTourOperator() {
   // Live step route navigation + element polling + fallbackTarget support
   useEffect(() => {
     if (!isTourActive || tourType !== 'story') return
-    if (storyStep === -1 || !currentStep || currentStep.isClosingCard) {
+    if (storyStep === -1 || !currentStep || currentStep.isClosingCard || currentStep.isEvidenceCard) {
       setTargetRect(null)
       setPlacement(null)
       setIsWaitingForElement(false)
-      if (currentStep?.isClosingCard && location.pathname !== currentStep.route) {
+      if ((currentStep?.isClosingCard || currentStep?.isEvidenceCard) && location.pathname !== currentStep.route) {
         navigate(currentStep.route)
       }
       return
@@ -215,6 +231,7 @@ export function StoryTourOperator() {
     setIsWaitingForElement(true)
 
     if (location.pathname !== currentStep.route) {
+      window.scrollTo({ top: 0, behavior: 'auto' })
       navigate(currentStep.route)
     }
 
@@ -226,6 +243,12 @@ export function StoryTourOperator() {
         } catch {
           // Ignore smooth-scroll errors in headless views
         }
+      }
+
+      // Ensure fixed/sticky 64px top navbar never covers top-of-page targets
+      const preRect = targetEl.getBoundingClientRect()
+      if (preRect.top < 72 && !currentStep.target.includes('nav-')) {
+        window.scrollBy({ top: preRect.top - 78, behavior: 'auto' })
       }
 
       requestAnimationFrame(() => {
@@ -252,8 +275,8 @@ export function StoryTourOperator() {
         return
       }
 
-      const waitEl = document.querySelector(currentStep.waitFor)
-      const primaryEl = document.querySelector(currentStep.target)
+      const waitEl = queryVisibleTourTarget(currentStep.waitFor)
+      const primaryEl = queryVisibleTourTarget(currentStep.target)
 
       if (waitEl && primaryEl) {
         clearInterval(pollInterval)
@@ -265,7 +288,7 @@ export function StoryTourOperator() {
       // Fresh empty account resilience: fall back smoothly to permanent landmark
       if (waitEl && !primaryEl && Date.now() - startTime > 1200) {
         const fallbackEl = currentStep.fallbackTarget
-          ? document.querySelector(currentStep.fallbackTarget)
+          ? queryVisibleTourTarget(currentStep.fallbackTarget)
           : waitEl
         if (fallbackEl) {
           clearInterval(pollInterval)
@@ -291,8 +314,8 @@ export function StoryTourOperator() {
 
     const handleRecalculate = () => {
       const el =
-        document.querySelector(currentStep.target) ||
-        (currentStep.fallbackTarget ? document.querySelector(currentStep.fallbackTarget) : null)
+        queryVisibleTourTarget(currentStep.target) ||
+        (currentStep.fallbackTarget ? queryVisibleTourTarget(currentStep.fallbackTarget) : null)
       if (el) measureTarget(el)
     }
 
@@ -360,6 +383,168 @@ export function StoryTourOperator() {
   )
 
   // -------------------------------------------------------------------------
+  // PHASE B2: Full Evidence Showcase Card (when step.isEvidenceCard is true)
+  // -------------------------------------------------------------------------
+  if (currentStep?.isEvidenceCard && currentStep.evidence) {
+    const ev = currentStep.evidence
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Proof Evidence: ${ev.headline}`}
+        data-testid="story-tour-evidence-card"
+        className="fixed inset-0 z-[1200] flex items-center justify-center p-2.5 sm:p-5 bg-black/75 backdrop-blur-xs select-none"
+      >
+        <div className="relative w-full max-w-2xl rounded-2xl border-2 border-structural bg-surface p-3.5 sm:p-5 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-fade-rise">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider text-accent-ink bg-accent px-2 py-0.5 rounded-md">
+                {currentBeat.actLabel}
+              </span>
+              <span className="font-mono text-[10px] text-muted uppercase">
+                ON-CHAIN &amp; LIVE PROOF
+              </span>
+              {isDemoMode && (
+                <span className="font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
+                  REC DEMO {cueLabel}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleTogglePace}
+                className="flex items-center gap-1 px-2 py-1 rounded-lg border border-line bg-surface text-[10px] font-mono font-bold text-ink hover:bg-sunken transition-colors"
+                title={`Current pace: ${pace}. Tap to toggle.`}
+              >
+                <Gauge size={12} />
+                <span>{pace === 'slow' ? '1.5x' : '1.0x'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="story-tour-pause"
+                onClick={() => setIsPlaying(!isPlaying)}
+                className="p-1.5 rounded-lg border border-line bg-surface text-ink hover:bg-sunken transition-colors"
+                title={isPlaying ? 'Pause auto-play' : 'Resume auto-play'}
+              >
+                {isPlaying ? <Pause size={14} /> : <Play size={14} />}
+              </button>
+              <button
+                type="button"
+                onClick={handleFinish}
+                className="rounded-lg p-1.5 text-muted hover:text-ink hover:bg-sunken transition-colors"
+                title="Exit tour to /services"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto py-2.5 space-y-2.5 pr-0.5">
+            <div className="space-y-1.5">
+              <h2 className="font-display text-base sm:text-xl font-bold uppercase tracking-tight text-ink leading-tight">
+                {ev.headline}
+              </h2>
+              <div className="flex flex-wrap gap-1.5">
+                {ev.badges.map((b) => (
+                  <span
+                    key={b}
+                    className="rounded-full border border-structural/40 bg-page px-2 py-0.5 font-mono text-[10px] font-semibold text-ink"
+                  >
+                    {b}
+                  </span>
+                ))}
+              </div>
+              <p className="text-xs text-ink/90 leading-relaxed">{ev.summary}</p>
+            </div>
+
+            <div
+              className={`grid gap-2 ${
+                ev.images.length >= 3
+                  ? 'grid-cols-2 sm:grid-cols-3'
+                  : ev.images.length === 2
+                    ? 'grid-cols-2'
+                    : 'grid-cols-1'
+              }`}
+            >
+              {ev.images.map((img) => (
+                <figure
+                  key={img.src}
+                  className="rounded-xl border border-line bg-page p-1.5 sm:p-2 flex flex-col gap-1"
+                >
+                  <img
+                    src={img.src}
+                    alt={img.alt}
+                    className={`w-full object-contain rounded-lg bg-surface ${
+                      ev.images.length >= 2 ? 'max-h-[120px] sm:max-h-[175px]' : 'max-h-[180px] sm:max-h-[220px]'
+                    }`}
+                  />
+                  <figcaption className="text-[9px] sm:text-[10px] font-mono text-muted leading-snug text-center">
+                    {img.caption}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+
+            {ev.facts.length > 0 && (
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {ev.facts.map((fact) => (
+                  <div
+                    key={fact.label}
+                    className="rounded-xl border border-line bg-sunken/40 px-2.5 py-1.5 text-[11px]"
+                  >
+                    <div className="font-mono font-bold uppercase text-[9px] text-muted">
+                      {fact.label}
+                    </div>
+                    <div className="font-mono font-semibold text-ink break-words">{fact.value}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="shrink-0 pt-2 border-t border-line space-y-2 bg-surface">
+            {ActSwitcherBar}
+
+            <div className="flex items-center justify-between pt-1.5 border-t border-line/60">
+              <button
+                type="button"
+                onClick={handleFinish}
+                className="text-xs font-semibold text-muted hover:text-ink hover:underline"
+              >
+                Skip Tour
+              </button>
+
+              <div className="flex items-center gap-2">
+                <Button intent="secondary" size="sm" onClick={handlePrev}>
+                  <ArrowLeft size={14} className="mr-1" />
+                  Back
+                </Button>
+                <Button
+                  intent="primary"
+                  size="sm"
+                  onClick={handleNext}
+                  data-testid="story-tour-next-btn"
+                >
+                  <span>
+                    {storyStep < currentBeat.steps.length - 1
+                      ? 'Next Scene'
+                      : storyBeat < STORY_BEATS.length - 1
+                        ? 'Next Act'
+                        : 'Closing Summary'}
+                  </span>
+                  <ArrowRight size={14} className="ml-1" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // -------------------------------------------------------------------------
   // PHASE C: Closing Honesty Card (End of Act 5)
   // -------------------------------------------------------------------------
   if (currentStep?.isClosingCard) {
@@ -371,8 +556,8 @@ export function StoryTourOperator() {
         data-testid="story-tour-closing-card"
         className="fixed inset-0 z-[1200] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-xs select-none"
       >
-        <div className="relative w-full max-w-2xl rounded-2xl border-2 border-structural bg-surface p-4 sm:p-6 shadow-2xl flex flex-col space-y-4 max-h-[92vh] overflow-y-auto animate-fade-rise">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+        <div className="relative w-full max-w-2xl rounded-2xl border-2 border-structural bg-surface p-3.5 sm:p-5 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-fade-rise">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs font-bold uppercase tracking-wider text-accent-ink bg-accent px-2 py-0.5 rounded-md">
                 {currentBeat.actLabel}
@@ -408,49 +593,53 @@ export function StoryTourOperator() {
             </div>
           </div>
 
-          <div>
-            <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-tight text-ink">
-              What Works Today vs Honest Roadmap
-            </h2>
-            <p className="mt-1 text-xs text-muted">
-              Verified on Concordium Testnet right now versus work intentionally scoped for Mainnet.
-            </p>
-          </div>
+          <div className="flex-1 overflow-y-auto py-2.5 space-y-2.5 pr-0.5">
+            <div>
+              <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-tight text-ink">
+                What Works Today vs Honest Roadmap
+              </h2>
+              <p className="mt-1 text-xs text-muted">
+                Verified on Concordium Testnet right now versus work intentionally scoped for Mainnet.
+              </p>
+            </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {(currentStep.honestyChecklist ?? []).map((item) => (
-              <div
-                key={item.label}
-                className={`rounded-xl border p-3 text-xs space-y-1 ${
-                  item.status === 'live'
-                    ? 'border-line bg-page'
-                    : 'border-dashed border-structural/60 bg-sunken/30'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 font-semibold text-ink">
-                  {item.status === 'live' ? (
-                    <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
-                  ) : (
-                    <Clock3 size={14} className="text-amber-600 shrink-0" />
-                  )}
-                  <span>{item.label}</span>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(currentStep.honestyChecklist ?? []).map((item) => (
+                <div
+                  key={item.label}
+                  className={`rounded-xl border p-2.5 text-xs space-y-0.5 ${
+                    item.status === 'live'
+                      ? 'border-line bg-page'
+                      : 'border-dashed border-structural/60 bg-sunken/30'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-semibold text-ink">
+                    {item.status === 'live' ? (
+                      <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                    ) : (
+                      <Clock3 size={14} className="text-amber-600 shrink-0" />
+                    )}
+                    <span>{item.label}</span>
+                  </div>
+                  <p className="text-[11px] text-muted leading-snug">{item.detail}</p>
                 </div>
-                <p className="text-[11px] text-muted leading-relaxed">{item.detail}</p>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
-          {ActSwitcherBar}
+          <div className="shrink-0 pt-2 border-t border-line space-y-2 bg-surface">
+            {ActSwitcherBar}
 
-          <div className="flex items-center justify-between pt-2 border-t border-line">
-            <Button intent="secondary" size="sm" onClick={handlePrev}>
-              <ArrowLeft size={14} className="mr-1" />
-              Back
-            </Button>
-            <Button intent="primary" size="sm" onClick={handleFinish} data-testid="story-tour-finish-btn">
-              <span>Finish & Explore /services</span>
-              <ArrowRight size={14} className="ml-1" />
-            </Button>
+            <div className="flex items-center justify-between pt-1.5 border-t border-line/60">
+              <Button intent="secondary" size="sm" onClick={handlePrev}>
+                <ArrowLeft size={14} className="mr-1" />
+                Back
+              </Button>
+              <Button intent="primary" size="sm" onClick={handleFinish} data-testid="story-tour-finish-btn">
+                <span>Finish &amp; Explore /services</span>
+                <ArrowRight size={14} className="ml-1" />
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -553,7 +742,7 @@ export function StoryTourOperator() {
                 <ArrowLeft size={14} className="mr-1" />
                 Back
               </Button>
-              <Button intent="primary" size="sm" onClick={handleNext}>
+              <Button intent="primary" size="sm" onClick={handleNext} data-testid="story-tour-next-btn">
                 <Sparkles size={14} className="mr-1" />
                 <span>See Live Scene</span>
                 <ArrowRight size={14} className="ml-1" />
@@ -586,14 +775,14 @@ export function StoryTourOperator() {
                 animate={{
                   x: targetRect.left - 8,
                   y: targetRect.top - 8,
-                  width: targetRect.width + 16,
-                  height: targetRect.height + 16,
-                  rx: currentStep?.cutoutShape === 'circle' ? (targetRect.width + 16) / 2 : 14,
+                  width: Math.max(4, targetRect.width + 16),
+                  height: Math.max(4, targetRect.height + 16),
+                  rx: currentStep?.cutoutShape === 'circle' ? Math.max(4, (targetRect.width + 16) / 2) : 14,
                 }}
                 transition={
                   shouldReduce
                     ? { duration: 0.1 }
-                    : { type: 'spring', stiffness: 350, damping: 25, duration: 0.3 }
+                    : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
                 }
                 fill="black"
               />
@@ -645,7 +834,7 @@ export function StoryTourOperator() {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="rounded-2xl border-2 border-structural bg-surface p-3.5 sm:p-4 shadow-2xl flex flex-col space-y-2.5"
+            className="rounded-2xl border-2 border-structural bg-surface p-3 sm:p-3.5 shadow-2xl flex flex-col space-y-2"
           >
             <div className="flex items-center justify-between border-b border-line pb-2">
               <div className="flex items-center gap-1.5">
@@ -721,13 +910,13 @@ export function StoryTourOperator() {
                   type="button"
                   onClick={() => handleJumpBeat(idx)}
                   data-testid={`story-act-tab-${idx + 1}`}
-                  className={`rounded-full px-2 py-0.5 text-[9px] font-mono font-bold transition-colors border ${
+                  className={`rounded-full px-1.5 py-0.5 text-[9px] font-mono font-bold transition-colors border ${
                     storyBeat === idx
                       ? 'border-structural bg-ink text-page'
                       : 'border-line bg-page text-muted hover:text-ink hover:border-structural'
                   }`}
                 >
-                  {idx + 1}.{act.shortLabel}
+                  {idx + 1}
                 </button>
               ))}
             </div>
@@ -757,7 +946,7 @@ export function StoryTourOperator() {
                   <ArrowLeft size={12} className="mr-0.5" />
                   Back
                 </Button>
-                <Button intent="primary" size="sm" onClick={handleNext}>
+                <Button intent="primary" size="sm" onClick={handleNext} data-testid="story-tour-next-btn">
                   <span>
                     {storyStep < currentBeat.steps.length - 1
                       ? 'Next Scene'

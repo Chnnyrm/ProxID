@@ -1,76 +1,80 @@
-# ProxID 3-Minute Demo Recording Script
+# ProxID 3-Minute Demo Recording Script (`?demo=1`)
 
-Open `/services?demo=1` in a clean browser window. The tour starts automatically at `0:00`, advances on its own across all 5 acts, and displays a live `REC DEMO mm:ss / 3:00` timer so you can follow along without touching the mouse.
+Open `/services?demo=1` in a clean desktop or mobile browser window. The tour auto-starts at `0:00`, steps cleanly through all 5 acts, displays live pages plus on-chain screenshots & proof hashes, and ends cleanly back on `/services` at `3:00`.
 
-Keep your delivery calm and conversational (`~135 words per minute`, natural male founder tone). Leave brief half-second pauses whenever a route switches.
+Follow the live `REC DEMO mm:ss / 3:00` timer in the tour header. Read at a steady, conversational pace (`~135 words/min`).
 
 ---
 
-### `[0:00 - 0:24]` Act 1: The Problem (24 seconds)
+### `[0:00 - 0:22]` Act 1: The Problem (22s)
 
 - **`0:00 - 0:06` (Act 1 Card - Local Trust)**
-  "If a pipe bursts in your house today, finding someone local means inviting a stranger into your home and sending them money upfront, with zero real proof of who they are."
-- **`0:06 - 0:15` (Live `/map` zoomed out)**
-  "Look at this map. The plumbers, electricians, and physiotherapists exist across the city, plotted at their real locations -- not random guesses -- but at a glance you still cannot tell who is actually near you or who you can trust."
-- **`0:15 - 0:24` (Radius & Services handoff)**
-  "First, we built a proper proximity app to bring structure to that chaos."
+  "If a pipe bursts at home today, hiring someone local means letting a stranger through your door and paying upfront, with zero real proof of who they are."
+- **`0:06 - 0:15` (`/map` Live - Real Coordinates & `YOU` Pin)**
+  "Look at the map. Plumbers and trades exist across the city, plotted at their actual coordinates around your `YOU` pin -- not fake rings -- yet you still cannot verify reliability just by looking."
+- **`0:15 - 0:22` (`/map` -> `/services`)**
+  "So first, we built a structured proximity app to turn that chaos into verifiable listings."
 
 ---
 
-### `[0:24 - 0:56]` Act 2: The App + Honest Turn (32 seconds)
+### `[0:22 - 0:54]` Act 2: The App + Full CRUD + Honest Turn (32s)
 
-- **`0:24 - 0:30` (Act 2 Card - The App Fixes Discovery)**
-  "ProxID turns local search into ranked listings with real photos, clear pricing, PostGIS distance filters, and identity badges."
-- **`0:30 - 0:37` (Live `/services` - Ranked List)**
-  "Here on Services, every provider inside your chosen radius shows their actual rate, portfolio photos, and distance from you."
-- **`0:37 - 0:43` (Live `/services` - Verified Badge)**
-  "That Concordium badge means they have proven they are a real adult human without uploading their passport to our database."
-- **`0:43 - 0:50` (Live `/services` - Honest Turn on Category Filter)**
-  "Now here is the honest catch: if your bathroom is flooding or your back is locked up, you do not want to click through categories and radius sliders."
-- **`0:50 - 0:56` (Live `/services` - Offer Service form)**
-  "And a plumber driving across Lagos does not want to fill out five-field forms either. One conversation should do all of this."
-
----
-
-### `[0:56 - 1:40]` Act 3: The Agent (44 seconds)
-
-- **`0:56 - 1:02` (Act 3 Card - Conversation Replaces Forms)**
-  "So we built proxidAI -- one thread that understands symptoms, runs tools, remembers context, and edits real records."
-- **`1:02 - 1:12` (Live `/agent` - "my back hurts")**
-  "Notice I do not even type a category name. I just say, 'my back hurts.' proxidAI maps the symptom straight to local physiotherapists and massage specialists -- even if the external LLM drops out and local routing takes over."
-- **`1:12 - 1:22` (Live `/agent` - "find me a plumber" + CRUD)**
-  "Next I ask for a plumber. It searches nearby verified pros, gives me one-tap shortlist chips, and exposes full create, update, close, and delete tools for jobs and listings."
-- **`1:22 - 1:31` (Live `/agent` - "what did I just ask?")**
-  "If I ask 'what did I just ask?', memory persists cleanly across turns and reloads."
-- **`1:31 - 1:40` (Live `/services` - Agent Listing)**
-  "A tradesperson can also tell the agent to list a service, and it shows up live right here -- alongside manual edit, pause, and soft-delete controls with Undo."
+- **`0:22 - 0:28` (Act 2 Card - Discovery Fixes Chaos)**
+  "ProxID ranks local trades with real photos, transparent NGN pricing, PostGIS distance filters, and full edit and delete controls."
+- **`0:28 - 0:35` (`/services` Ranked Cards)**
+  "Every listing inside your radius displays verified distance and real portfolio images."
+- **`0:35 - 0:42` (`/services` Verified Badges & Full CRUD)**
+  "That Concordium badge proves zero-knowledge adulthood, and owners can edit, pause, or soft-delete with confirmation and Undo while keeping past payment receipts intact."
+- **`0:42 - 0:48` (`/services` Honest Turn on Category Filter)**
+  "Here is the catch though: when water is flooding your kitchen, you do not want to fiddle with category tabs and sliders."
+- **`0:48 - 0:54` (`/services` Offer Service form)**
+  "And a plumber driving across Lagos does not want multi-field forms either. One conversation should do the work."
 
 ---
 
-### `[1:40 - 2:08]` Act 4: The Problem With the Agent (28 seconds)
+### `[0:54 - 1:38]` Act 3: `proxidAI` + Voice + Background Web Push (44s)
 
-- **`1:40 - 1:46` (Act 4 Card - Why Trust the Agent?)**
-  "Wait -- now an AI agent can book a stranger and trigger payments. Why on earth would you trust an agent with your money?"
-- **`1:46 - 1:54` (Live `/agent` - Consent & Caps)**
-  "At the software layer, every payment stops at an explicit human consent gate, bounded by 5,000 CCD per-transaction caps, 20,000 CCD daily limits, and a strict allowlist."
-- **`1:54 - 2:01` (Live `/agent` - Destructive Confirmation)**
-  "Ask proxidAI to delete open jobs and it names exact listings and waits for your explicit confirmation before touching anything."
-- **`2:01 - 2:08` (Live `/jobs` - Software Promises vs On-Chain Proof)**
-  "Still, app-level guardrails are just software promises unless identity, money, and logs are grounded on-chain."
+- **`0:54 - 1:00` (Act 3 Card - `Scene3VoiceScout`)**
+  "So we built `proxidAI`: voice and chat handling symptom search, 26 real tools, memory, and background mobile push."
+- **`1:00 - 1:08` (`/agent` - `"my back hurts"`)**
+  "Watch: I never name a trade category. I say, 'my back hurts', and it maps straight to local physios and massage specialists -- even if the LLM drops and local fallback runs."
+- **`1:08 - 1:16` (`/agent` - `"find me a plumber"`)**
+  "Next, 'find me a plumber' pulls nearby verified pros alongside create, update, close, and delete tools."
+- **`1:16 - 1:23` (`/agent` - `"what did I just ask?"`)**
+  "Thread memory persists in Postgres across navigation and page reloads."
+- **`1:23 - 1:30` (`/services` - Agent Listing)**
+  "Listings or jobs created through the agent show up live right here immediately."
+- **`1:30 - 1:38` (Proof Card - Rich-Media Web Push + `IndexedDB`)**
+  "Even when the browser is closed, our `sw.js` Service Worker reads bearer auth from `IndexedDB` so Android push alerts execute `Apply`, `Approve`, or inline `proxidAI` replies straight from the notification shade."
 
 ---
 
-### `[2:08 - 3:00]` Act 5: Concordium + Closing Honesty Card (52 seconds)
+### `[1:38 - 2:02]` Act 4: Why Trust an Unchecked Agent? (24s)
 
-- **`2:08 - 2:14` (Act 5 Card - Concordium Grounds Every Layer)**
-  "That is where Concordium closes the loop across all four actors."
-- **`2:14 - 2:23` (Live `/profile` - ZK Proof)**
-  "On Profile, both client and provider prove unique personhood and 18+ age using Concordium zero-knowledge proofs -- nothing personal touches our database."
-- **`2:23 - 2:32` (Live `/agent` - CIS-8004 `#1421` & `#1600`)**
-  "Here in proxidAI, both our consumer agent number 1421 and Apex Facility Services Agent number 1600 are registered on CIS-8004 contract 12802,0, verified live by five checks including exact SHA-256 card hash matching."
-- **`2:32 - 2:41` (Live `/jobs` - Three-Account x402 Settlement)**
-  "Inside a Job Room, payments settle over x402 across three separate Concordium Testnet accounts -- sponsor, payer, and recipient -- producing a real explorer hash."
-- **`2:41 - 2:50` (Live `/activity` - Article 12 Audit Log)**
-  "And every consequential action generates a salted EU AI Act Article 12 hash anchored directly to Concordium Testnet via RegisterData."
+- **`1:38 - 1:44` (Act 4 Card - `Scene8AgentConsentGuards`)**
+  "Now pause: if an AI agent can book strangers and trigger spending, why trust it with your money?"
+- **`1:44 - 1:51` (`/agent` - Consent & Spend Caps)**
+  "Server guardrails enforce a 5,000 CCD per-payment cap, a 20,000 CCD daily cap, deny-by-default recipient allowlists, and strict self-pay refusal."
+- **`1:51 - 1:57` (`/agent` - Destructive Confirmation)**
+  "Even asking `proxidAI` to delete open jobs forces it to name exact titles and wait for confirmation."
+- **`1:57 - 2:02` (`/jobs` - Software Limits Need On-Chain Proof)**
+  "Still, app limits are just software promises unless identity, agents, money, and logs live on Concordium."
+
+---
+
+### `[2:02 - 3:00]` Act 5: Every Concordium Solution + Honest Close (58s)
+
+- **`2:02 - 2:07` (Act 5 Card - `Scene6ConcordiumSettlement`)**
+  "Concordium anchors every layer end-to-end."
+- **`2:07 - 2:15` (Proof Card + `/profile` - ZK Proof)**
+  "Both clients and providers verify unique human personhood and 18+ age using Concordium ZK proofs -- domain-bound with 300-second single-use nonces, deep links, and zero raw ID storage."
+- **`2:15 - 2:22` (`/agent` - Dual CIS-8004 Overview)**
+  "In `/agent`, our consumer agent `proxidAI` (#1421) and Apex Facility Services Agent (#1600) run a live 5-point check including SHA-256 tamper detection."
+- **`2:22 - 2:31` (Proof Card - Official Concordium Registry)**
+  "Here are the official CIS-8004 Testnet registry pages on contract `12802,0`, showing both agents minted under owner `3LGn...tLgXW` via our Node `POST /register-agent` service."
+- **`2:31 - 2:41` (Proof Card - Three-Account x402 Settlement)**
+  "In Job Rooms, HTTP 402 payments settle over `@x402/concordium` across three separate accounts: sponsor pays gas, payer sends 1 CCD, and provider receives funds -- verifiable on CCDExplorer."
+- **`2:41 - 2:50` (Proof Card + `/activity` - Article 12 & GDPR Art. 17)**
+  "Every consequential action strips PII, salts the payload digest, and anchors Article 12 proofs on-chain with `RegisterData` (`60+` rows anchored in Testnet batches)."
 - **`2:50 - 3:00` (Closing Honesty Card -> `/services`)**
-  "Everything green here runs live on Concordium Testnet today; Mainnet hardware key custody and peer-to-peer vouching contracts remain our transparent Mainnet roadmap. Thanks for watching ProxID."
+  "Everything green here runs live on Concordium Testnet right now; hardware key custody and peer-to-peer vouching contracts are our honest Mainnet roadmap. Thanks for watching ProxID."

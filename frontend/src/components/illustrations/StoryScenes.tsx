@@ -890,11 +890,11 @@ export function Scene6ConcordiumSettlement({
 
       {/* Directional Paper Pointer pointing into Receipt */}
       <PaperPointer
-        x={72}
+        x={64}
         y={98}
         angle={0}
         label="RECEIPT"
-        labelOffset={{ dx: -10, dy: -16, anchor: 'middle' }}
+        labelOffset={{ dx: -16, dy: -16, anchor: 'middle' }}
         delay={0.6}
         reduced={shouldReduce}
       />

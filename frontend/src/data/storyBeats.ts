@@ -1,12 +1,15 @@
 /**
- * storyBeats.ts - Five-Act Narrative Story Tour.
+ * storyBeats.ts - Five-Act Complete Hackathon Demo & Tour (3:00 / 180s).
  *
- * Replaces fragmented feature spotlights with one complete story:
- * Act 1: The problem (strangers in a chaotic map)
- * Act 2: The fix - the app + the honest turn (forms are still friction)
- * Act 3: The fix - the agent (symptoms, tools, memory, creation)
- * Act 4: The problem with the agent (why trust an unchecked spender?)
- * Act 5: The fix - Concordium + Closing Honesty Card
+ * Designed so hitting Play on ?demo=1 walks judges through the full narrative AND
+ * showcases every Concordium solution, YouTube workshop deliverable, brief requirement,
+ * and live proof screenshot/tx hash without leaving the tour:
+ * - Act 1 (0:00 - 0:22): The Problem (chaotic local map & stranger trust)
+ * - Act 2 (0:22 - 0:54): The App + Full CRUD + Honest Turn on manual forms
+ * - Act 3 (0:54 - 1:38): proxidAI (symptoms, memory, CRUD tools, Background Web Push via IndexedDB)
+ * - Act 4 (1:38 - 2:02): The Problem with an Unchecked Agent (caps, allowlist, consent gates)
+ * - Act 5 (2:02 - 3:00): Concordium End-to-End (ZK 18+, CIS-8004 #1421 & #1600, x402 3-account tx,
+ *                        Article 12 RegisterData anchor) + Honest Closing Card
  *
  * Pure ASCII only.
  */
@@ -31,6 +34,20 @@ export interface HonestyItem {
   status: 'live' | 'roadmap'
 }
 
+export interface EvidenceImage {
+  src: string
+  caption: string
+  alt: string
+}
+
+export interface EvidenceSpec {
+  headline: string
+  badges: string[]
+  summary: string
+  images: EvidenceImage[]
+  facts: Array<{ label: string; value: string }>
+}
+
 export interface ScriptedStep {
   id: string
   route: string
@@ -43,6 +60,8 @@ export interface ScriptedStep {
   duration: number
   cutoutShape?: 'rounded' | 'circle'
   noteOnSkip?: string
+  isEvidenceCard?: boolean
+  evidence?: EvidenceSpec
   isClosingCard?: boolean
   honestyChecklist?: HonestyItem[]
 }
@@ -66,7 +85,7 @@ export interface StoryBeat {
 
 export const STORY_BEATS: StoryBeat[] = [
   // -------------------------------------------------------------------------
-  // ACT 1: THE PROBLEM (~25s total)
+  // ACT 1: THE PROBLEM (22s total: 0:00 - 0:22)
   // -------------------------------------------------------------------------
   {
     id: 'act-1-problem',
@@ -77,9 +96,9 @@ export const STORY_BEATS: StoryBeat[] = [
     title: 'TRUSTING A STRANGER LOCALLY',
     subtitle: 'Finding someone local means trusting a stranger with your home and your money.',
     conceptStory:
-      'Finding someone local means trusting a stranger with your home and your money. Open classifieds and word-of-mouth chats leave you guessing who is nearby, who is vetted, and who stands behind the invoice.',
+      'Finding someone local means trusting a stranger with your home and your money. Open classifieds and chat groups leave you guessing who actually lives nearby, who is vetted, and who stands behind the payment.',
     conceptLesson:
-      'Before payments or AI enter the picture, neighborhood discovery already has a physical proximity and accountability gap.',
+      'Before payments or AI enter the picture, neighborhood discovery has a physical proximity and accountability gap.',
     conceptDurationMs: 6000,
     illustrationComponent: Scene1AmakaNeedsPlumber,
     steps: [
@@ -91,8 +110,8 @@ export const STORY_BEATS: StoryBeat[] = [
         scrollIntoView: true,
         duration: 9000,
         narration: [
-          'Zoomed out across the city, pins are scattered everywhere.',
-          'The skilled people exist, yet distance and reliability remain opaque at a glance.',
+          'Every pin is plotted at its actual GPS coordinate -- centered on your YOU profile pin.',
+          'Zooming out reveals providers and jobs across the city, yet trust remains invisible at a glance.',
         ],
       },
       {
@@ -101,17 +120,16 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="nav-services"]',
         target: '[data-tour="nav-services"]',
         scrollIntoView: false,
-        duration: 9000,
+        duration: 7000,
         narration: [
-          'Who actually operates inside your radius, at what price, and backed by what identity?',
-          'First, structured local discovery tries to organize the chaos.',
+          'Who is inside your radius, at what rate, and verified on-chain? Structured local discovery tackles that first.',
         ],
       },
     ],
   },
 
   // -------------------------------------------------------------------------
-  // ACT 2: THE FIX: THE APP + HONEST TURN (32s total: 0:24 - 0:56)
+  // ACT 2: THE APP + FULL CRUD + HONEST TURN (32s total: 0:22 - 0:54)
   // -------------------------------------------------------------------------
   {
     id: 'act-2-app-fix',
@@ -120,11 +138,11 @@ export const STORY_BEATS: StoryBeat[] = [
     shortLabel: 'The App',
     category: 'app',
     title: 'THE APP FIXES DISCOVERY - UNTIL FORMS BECOME FRICTION',
-    subtitle: 'Verified radius search and upfront pricing replace blind calls, yet manual UI still slows emergencies down.',
+    subtitle: 'Verified radius search, upfront pricing, and full manual CRUD replace blind guessing -- yet forms still slow emergencies.',
     conceptStory:
-      'ProxID organizes local providers into a ranked directory with real photos, upfront pricing, live PostGIS radius filtering, and Concordium Verified badges.',
+      'ProxID organizes nearby workers into ranked listings with real photos, PostGIS distance filtering, verified human badges, and complete edit, pause, soft-delete, and Undo controls on every entity.',
     conceptLesson:
-      'Even clean directories still demand filters, forms, and tabs when you simply have an urgent problem.',
+      'Even well-structured directories still force people in emergencies through filters, sliders, and multi-field forms.',
     conceptDurationMs: 6000,
     illustrationComponent: Scene2TrustAndVerified,
     steps: [
@@ -136,9 +154,9 @@ export const STORY_BEATS: StoryBeat[] = [
         fallbackTarget: '[data-tour="nav-services"]',
         scrollIntoView: true,
         duration: 7000,
-        noteOnSkip: 'Directory ready. Empty accounts show ranked services as soon as local providers list them.',
+        noteOnSkip: 'Directory ready. Empty accounts populate as local providers publish listings.',
         narration: [
-          'Ranked local services display real photos, transparent pricing, and verified distance within your radius.',
+          'Ranked local services display real Cloudinary photos, upfront NGN pricing, and exact distance.',
         ],
       },
       {
@@ -148,9 +166,9 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-verified-badge"]',
         fallbackTarget: '[data-tour="nav-services"]',
         scrollIntoView: true,
-        duration: 6000,
+        duration: 7000,
         narration: [
-          'Verified badges indicate a person has proved zero-knowledge humanity and adulthood without sharing private IDs.',
+          'Verified badges prove ZK adulthood, and owners have full hand Edit, Pause, Soft-Delete, and Undo controls.',
         ],
       },
       {
@@ -159,9 +177,9 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="tour-category-filter"]',
         target: '[data-tour="tour-category-filter"]',
         scrollIntoView: true,
-        duration: 7000,
+        duration: 6000,
         narration: [
-          'Honest turn: But forms are still friction, and a person with a bursting pipe or a sore back does not want to browse categories and filter sliders.',
+          'Honest turn: A person with a bursting pipe or sore back does not want to hunt through category tabs and radius sliders.',
         ],
       },
       {
@@ -172,14 +190,14 @@ export const STORY_BEATS: StoryBeat[] = [
         scrollIntoView: true,
         duration: 6000,
         narration: [
-          'Tradespeople in the field do not want to tap through multi-field forms either. One conversation should do the heavy lifting.',
+          'Tradespeople on the road do not want five-field forms either. One conversation should replace the friction.',
         ],
       },
     ],
   },
 
   // -------------------------------------------------------------------------
-  // ACT 3: THE FIX: THE AGENT (44s total: 0:56 - 1:40)
+  // ACT 3: THE AGENT + BACKGROUND WEB PUSH (44s total: 0:54 - 1:38)
   // -------------------------------------------------------------------------
   {
     id: 'act-3-agent-fix',
@@ -187,12 +205,12 @@ export const STORY_BEATS: StoryBeat[] = [
     actLabel: 'ACT 3 OF 5',
     shortLabel: 'The Agent',
     category: 'agent',
-    title: 'THE AGENT REPLACES FORMS WITH ONE CONVERSATION',
-    subtitle: 'Say "my back hurts", hire in one thread, keep memory across turns, and manage live records.',
+    title: 'PROXIDAI + VOICE + BACKGROUND WEB PUSH',
+    subtitle: 'Symptoms, 26 tools (search + full CRUD), persistent memory, and Android background Web Push via IndexedDB.',
     conceptStory:
-      'proxidAI translates raw symptoms directly into ranked trades, remembers prior turns even when fallback heuristics run, and executes real create, edit, and delete operations.',
+      'proxidAI maps plain symptoms directly to trades, runs 17 discovery/payment tools + 9 CRUD tools, retains conversation memory across reloads even under LLM fallback, and handles Web Push replies with zero open tabs.',
     conceptLesson:
-      'Natural language handles discovery, memory, and marketplace CRUD in one continuous assistant thread.',
+      'Conversational intelligence covers discovery, editing/deleting records, and offline background mobile notifications.',
     conceptDurationMs: 6000,
     illustrationComponent: Scene3VoiceScout,
     steps: [
@@ -203,10 +221,9 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-agent-input"]',
         action: { type: 'fill', value: 'my back hurts' },
         scrollIntoView: true,
-        duration: 10000,
+        duration: 8000,
         narration: [
-          'A person does not guess category names. Typing "my back hurts" maps directly to local physiotherapists and massage therapists.',
-          'Even if the upstream language model degrades, deterministic local intent routing keeps search working.',
+          'Typing "my back hurts" routes directly to local physiotherapists and massage therapists -- even in deterministic fallback mode.',
         ],
       },
       {
@@ -216,10 +233,9 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-agent-input"]',
         action: { type: 'fill', value: 'find me a plumber' },
         scrollIntoView: true,
-        duration: 10000,
+        duration: 8000,
         narration: [
-          'Next, "find me a plumber" invokes tool calls to rank nearby verified providers and surface one-tap shortlist chips.',
-          'Full CRUD tools also let users create, update, close, or delete their own jobs and listings right here.',
+          'Asking "find me a plumber" runs PostGIS tools + surfaces shortlist chips alongside full CRUD tools.',
         ],
       },
       {
@@ -229,9 +245,9 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-agent-input"]',
         action: { type: 'fill', value: 'what did I just ask?' },
         scrollIntoView: true,
-        duration: 9000,
+        duration: 7000,
         narration: [
-          'Conversation memory persists across navigation and page reloads: asking "what did I just ask?" recalls previous turns verbatim.',
+          'Thread memory persists in PostgreSQL across page navigation and reloads.',
         ],
       },
       {
@@ -241,16 +257,49 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-service-card"]',
         fallbackTarget: '[data-tour="tour-offer-service"]',
         scrollIntoView: true,
-        duration: 9000,
+        duration: 7000,
         narration: [
-          'A provider asks proxidAI to create a service listing, and it appears live right here on /services -- alongside hand edit, pause, and soft-delete controls.',
+          'Listings and jobs created via proxidAI land live here immediately -- and owners can edit, close, or delete them anytime.',
         ],
+      },
+      {
+        id: 'act-3-step-5-web-push',
+        route: '/agent',
+        waitFor: '[data-tour="nav-agent"]',
+        target: '[data-tour="nav-agent"]',
+        duration: 8000,
+        isEvidenceCard: true,
+        narration: [
+          'Background Service Worker execution with IndexedDB authentication and inline replies.',
+        ],
+        evidence: {
+          headline: 'Background Web Push + IndexedDB + Inline Agent Reply',
+          badges: ['VAPID Service Worker (sw.js)', 'IndexedDB proxid_auth', 'EXECUTE Push Actions'],
+          summary:
+            'Because localStorage is blocked inside Service Workers, sw.js reads the bearer token from IndexedDB to run Apply/Dismiss actions and inline proxidAI replies on Android even when all browser tabs are closed.',
+          images: [
+            {
+              src: '/tour-evidence/13-notification.png',
+              caption: 'Rich banner alert with Apply, Dismiss, and inline reply input',
+              alt: 'Android rich-media Web Push notification with banner, Apply, Dismiss, and inline reply',
+            },
+            {
+              src: '/tour-evidence/14-notification-followup.png',
+              caption: 'Follow-up proxidAI shortlist notification delivered in background',
+              alt: 'Follow-up Android Chrome push notification returned by proxidAI after inline reply',
+            },
+          ],
+          facts: [
+            { label: 'EXECUTE Actions', value: 'apply, approve, decline, dismiss, remind' },
+            { label: 'Inline Reply', value: 'Routes directly to POST /api/v1/agent/run' },
+          ],
+        },
       },
     ],
   },
 
   // -------------------------------------------------------------------------
-  // ACT 4: THE PROBLEM WITH THE AGENT (28s total: 1:40 - 2:08)
+  // ACT 4: THE PROBLEM WITH THE AGENT (24s total: 1:38 - 2:02)
   // -------------------------------------------------------------------------
   {
     id: 'act-4-agent-problem',
@@ -258,12 +307,12 @@ export const STORY_BEATS: StoryBeat[] = [
     actLabel: 'ACT 4 OF 5',
     shortLabel: 'Agent Risk',
     category: 'agent_risk',
-    title: 'WHY WOULD YOU TRUST THE AGENT WITH YOUR MONEY?',
-    subtitle: 'Now an AI agent can book a stranger and try to spend your money. Who is it, what are its limits, and what did it do?',
+    title: 'WHY WOULD YOU TRUST AN UNCHECKED AGENT?',
+    subtitle: 'Now an AI can book strangers and spend money. Without strict guardrails, autonomy becomes a blank check.',
     conceptStory:
-      'Now an AI agent can book a stranger and try to spend your money. Why would you trust the agent either? How do you know it is who it claims to be, what it is allowed to spend, and what it actually did?',
+      'Now an AI agent can book a stranger and try to spend your money. Why trust the agent? Without explicit confirmation, server caps, recipient allowlists, and cryptographic proof, an agent is just software risk.',
     conceptLesson:
-      'Autonomy without cryptographic identity, server-side spending caps, and human consent gates creates an unacceptable blank check.',
+      'Spend guards, ownership checks, and confirmation gates stop silent errors -- then Concordium anchors every layer on-chain.',
     conceptDurationMs: 6000,
     illustrationComponent: Scene8AgentConsentGuards,
     steps: [
@@ -274,10 +323,9 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-consent"]',
         fallbackTarget: '[data-tour="tour-agent-identity"]',
         scrollIntoView: true,
-        duration: 8000,
+        duration: 7000,
         narration: [
-          'Every payment request and destructive delete halts before execution until an explicit human consent gate approves it.',
-          'Server-enforced guardrails apply first: 5,000 CCD per-payment cap, 20,000 CCD daily cap, and a deny-by-default recipient allowlist.',
+          'Every spend halts at the human consent gate: 5,000 CCD/tx cap, 20,000 CCD daily cap, deny-by-default allowlist, self-pay block.',
         ],
       },
       {
@@ -286,9 +334,9 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="tour-mic"]',
         target: '[data-tour="tour-mic"]',
         scrollIntoView: true,
-        duration: 7000,
+        duration: 6000,
         narration: [
-          'Ask proxidAI to delete open jobs or settle a bill, and it names exact affected records and waits for confirmation.',
+          'Destructive CRUD prompts like "delete my open jobs" inspect targets and require explicit user confirmation.',
         ],
       },
       {
@@ -297,16 +345,16 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="nav-jobs"]',
         target: '[data-tour="nav-jobs"]',
         scrollIntoView: false,
-        duration: 7000,
+        duration: 5000,
         narration: [
-          'Still, UI warnings alone are just software promises. You need cryptographic proof of the human, the agent, the payment, and the log.',
+          'UI guardrails alone are software promises. Next: every actor, token, payment, and log verified on Concordium.',
         ],
       },
     ],
   },
 
   // -------------------------------------------------------------------------
-  // ACT 5: THE FIX: CONCORDIUM + CLOSING HONESTY CARD (52s total: 2:08 - 3:00)
+  // ACT 5: EVERY CONCORDIUM SOLUTION + HONEST CLOSE (58s total: 2:02 - 3:00)
   // -------------------------------------------------------------------------
   {
     id: 'act-5-concordium-fix',
@@ -314,61 +362,153 @@ export const STORY_BEATS: StoryBeat[] = [
     actLabel: 'ACT 5 OF 5',
     shortLabel: 'Concordium',
     category: 'concordium',
-    title: 'CONCORDIUM GROUNDS HUMANS, AGENTS, PAYMENTS & LOGS',
-    subtitle: 'ZK personhood, dual CIS-8004 tokens, three-account x402 settlement, Article 12 audit hashes, and an honest accounting.',
+    title: 'CONCORDIUM GROUNDS HUMANS, AGENTS, X402 & AUDIT LOGS',
+    subtitle: 'ZK personhood, dual CIS-8004 tokens (#1421 & #1600), 3-account x402 settlement, and Article 12 RegisterData.',
     conceptStory:
-      'Concordium closes the accountability loop across all four layers: zero-knowledge human verification, public CIS-8004 agent NFTs, gas-sponsored x402 settlement across three distinct accounts, and immutable Article 12 audit anchoring.',
+      'Concordium ties all four layers together: domain-bound ZK personhood (>18), two CIS-8004 agent NFTs on contract 12802,0, sponsored 3-account x402 payments, and salted EU AI Act Article 12 RegisterData anchors.',
     conceptLesson:
-      'Every claim in ProxID points to an inspectable on-chain record or states honestly where testnet boundaries remain.',
-    conceptDurationMs: 6000,
+      'Every claim points directly to verifiable Concordium Testnet state -- alongside an honest Testnet-vs-Mainnet ledger.',
+    conceptDurationMs: 5000,
     illustrationComponent: Scene6ConcordiumSettlement,
     steps: [
       {
-        id: 'act-5-step-1',
+        id: 'act-5-step-1-zk',
         route: '/profile',
         waitFor: '[data-tour="tour-verification-card"]',
         target: '[data-tour="tour-verification-card"]',
-        scrollIntoView: true,
-        duration: 9000,
+        duration: 8000,
+        isEvidenceCard: true,
         narration: [
-          'Client and provider verify as unique humans over age 18 using Concordium zero-knowledge proofs -- never exposing raw passports.',
+          'Concordium ID zero-knowledge proof of unique personhood and 18+ age -- zero PII stored.',
         ],
+        evidence: {
+          headline: 'Concordium ZK Personhood & Domain-Bound Nonce Guard',
+          badges: ['@concordium/verification-web-ui 0.2.1', 'TTL 300s Single-Use Nonce', 'Android + iOS Deep Links'],
+          summary:
+            'Tracks 7 live wallet SDK states across desktop QR and mobile wallet deep links, bound strictly to CONCORDIUM_BOUND_DOMAIN with single-use replay protection.',
+          images: [
+            {
+              src: '/tour-evidence/06-verification.png',
+              caption: 'Live Concordium identity verification card & ZK proof state',
+              alt: 'Profile page Concordium ZK verification card and proof status',
+            },
+          ],
+          facts: [
+            { label: 'Bound Domain', value: 'proxid-psi.vercel.app (replay-protected)' },
+            { label: 'PII Stored', value: '0 bytes (only verifier reference + boolean)' },
+          ],
+        },
       },
       {
-        id: 'act-5-step-2',
+        id: 'act-5-step-2-live-agents',
         route: '/agent',
         waitFor: '[data-tour="tour-agent-identity"]',
         target: '[data-tour="tour-registry-bar"]',
         fallbackTarget: '[data-tour="tour-agent-identity"]',
         scrollIntoView: true,
-        duration: 9000,
+        duration: 7000,
         narration: [
-          'Both proxidAI (token #1421) and Apex Facility Services Agent (token #1600) are registered on CIS-8004 contract 12802,0.',
-          'Each opens with a five-point live verification: official registry, Active status, card URL match, SHA-256 hash match, and NFT owner match.',
+          'Live in /agent: B2C proxidAI (#1421) and B2B Apex (#1600) run a 5-point check (registry, active status, URL, SHA-256 hash, owner).',
         ],
       },
       {
-        id: 'act-5-step-3',
+        id: 'act-5-step-3-registry-proof',
+        route: '/agent',
+        waitFor: '[data-tour="nav-agent"]',
+        target: '[data-tour="nav-agent"]',
+        duration: 9000,
+        isEvidenceCard: true,
+        narration: [
+          'Independent verification on Concordium Testnet CIS-8004 Registry contract 12802,0.',
+        ],
+        evidence: {
+          headline: 'CIS-8004 Official Registry: Both Agents Minted Under 3LGn...tLgXW',
+          badges: ['Contract 12802,0', 'proxidAI #1421 (B2C)', 'Apex #1600 (B2B)'],
+          summary:
+            'Independent Concordium Agent Registry captures showing both agents deployed under owner 3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW out of 1,647 Testnet agents (mint tx 2385d5b4...c683a0).',
+          images: [
+            {
+              src: '/tour-evidence/16-registry-dashboard.png',
+              caption: 'Registry Dashboard: Owner 3LGn... (#1600, #1421, #1422)',
+              alt: 'Concordium Agent Registry dashboard showing owner tokens 1600, 1421, 1422',
+            },
+            {
+              src: '/tour-evidence/17-registry-apex.png',
+              caption: 'Token #1600: Apex Facility Services Agent',
+              alt: 'Concordium Agent Registry detail page for Apex Facility Services Agent #1600',
+            },
+            {
+              src: '/tour-evidence/19-registry-1421.png',
+              caption: 'Token #1421: proxidAI Consumer Agent',
+              alt: 'Concordium Agent Registry detail page for proxidAI #1421',
+            },
+          ],
+          facts: [
+            { label: '5-Point Tamper Check', value: 'Detects hash drift side-by-side in UI' },
+            { label: 'Mint Endpoint', value: 'Node POST /register-agent + CIS-8004 MCP' },
+          ],
+        },
+      },
+      {
+        id: 'act-5-step-4-x402',
         route: '/jobs',
         waitFor: '[data-tour="nav-jobs"]',
-        target: '[data-tour="tour-job-card"]',
-        fallbackTarget: '[data-tour="nav-jobs"]',
-        scrollIntoView: true,
-        duration: 9000,
+        target: '[data-tour="nav-jobs"]',
+        duration: 10000,
+        isEvidenceCard: true,
         narration: [
-          'Inside the job room, x402 settles across three separate Concordium Testnet accounts: sponsor/agent, human client, and human provider -- yielding a real explorer hash.',
+          'Gas-sponsored x402 settlement across 3 distinct Concordium Testnet accounts.',
         ],
+        evidence: {
+          headline: 'Three-Role Gas-Sponsored x402 Settlement on Concordium Testnet',
+          badges: ['@x402/concordium 2.32.0', 'Canonical SHA-256 Consent', '0 Fee for User'],
+          summary:
+            'HTTP 402 payment requirements are gated by human consent and settled on-chain across 3 separate Testnet accounts: Sponsor (3LGn...) pays gas, Payer (4EuB...) sends 1.000000 CCD, Provider (4nk2...) receives.',
+          images: [
+            {
+              src: '/tour-evidence/07-payment.png',
+              caption: 'Job Room Verify & Pay settled receipt & explorer link',
+              alt: 'Job Room Verify and Pay panel showing settled payment and transaction hash',
+            },
+            {
+              src: '/tour-evidence/09-explorer.png',
+              caption: 'CCDExplorer: Sponsored Transfer (Sender 19901 -> Sponsor 19688)',
+              alt: 'CCDExplorer sponsored transaction d01b showing 1.000000 CCD transfer',
+            },
+          ],
+          facts: [
+            { label: '3-Role Settlement Hash', value: '82e63669...f726fa12 (and cf44be15...)' },
+            { label: 'Safety Checks', value: 'Self-pay blocked; 5k/tx & 20k/day caps' },
+          ],
+        },
       },
       {
-        id: 'act-5-step-4',
+        id: 'act-5-step-5-audit',
         route: '/activity',
         waitFor: '[data-tour="tour-activity-header"]',
         target: '[data-tour="tour-activity-header"]',
-        scrollIntoView: true,
         duration: 9000,
+        isEvidenceCard: true,
         narration: [
-          'Every agent action and settlement produces an EU AI Act Article 12 audit hash anchored to Concordium Testnet via RegisterData.',
+          'EU AI Act Article 12 continuous logging + GDPR Article 17 RegisterData anchor.',
         ],
+        evidence: {
+          headline: 'EU AI Act Article 12 & GDPR Article 17: On-Chain RegisterData Anchors',
+          badges: ['Salted SHA-256 payload_hash', 'FORBIDDEN_FIELDS scrubbed', '60+ Anchored Rows'],
+          summary:
+            'Every consequential action strips PII, hashes payload with a unique nonce, and anchors 32-byte digests via RegisterData (batch tx a122fabc...e2e6bf anchored 50 records; erasing PostgreSQL leaves un-invertible on-chain proof).',
+          images: [
+            {
+              src: '/tour-evidence/08-activity.png',
+              caption: '/activity immutable salted audit log & Concordium batch anchor',
+              alt: 'Activity audit trail showing salted record hashes and Testnet anchor state',
+            },
+          ],
+          facts: [
+            { label: 'Live Anchored Batch', value: 'a122fabcd007af64b270...331e2e6bf (50 rows)' },
+            { label: 'Facilitator Guard', value: 'POST /audit/anchor-pending raises 503 if unconfigured' },
+          ],
+        },
       },
       {
         id: 'act-5-closing-honesty',
@@ -378,38 +518,38 @@ export const STORY_BEATS: StoryBeat[] = [
         duration: 10000,
         isClosingCard: true,
         narration: [
-          'Everything verified on Concordium Testnet today -- and what remains honest roadmap before Mainnet launch.',
+          'Everything verified on Concordium Testnet today -- and transparent Mainnet roadmap.',
         ],
         honestyChecklist: [
           {
             status: 'live',
             label: 'Working now: ZK Humanity & >18 Proof',
-            detail: 'Real Concordium Identity Verification requests + wallet session binding.',
+            detail: 'Domain-bound Concordium ID requests + 7-state SDK + mobile deep links.',
           },
           {
             status: 'live',
-            label: 'Working now: Two CIS-8004 On-Chain Agents',
-            detail: 'proxidAI (#1421) & Apex (#1600) on contract 12802,0 with 5-point live hash verification.',
+            label: 'Working now: Two CIS-8004 Agents (#1421 & #1600)',
+            detail: 'Registered on contract 12802,0 with 5-point live SHA-256 tamper verification.',
           },
           {
             status: 'live',
-            label: 'Working now: 3-Account x402 Settlement & Article 12 Audit',
-            detail: 'Gas-sponsored Testnet transfers + salted SHA-256 RegisterData anchors.',
+            label: 'Working now: 3-Role x402 + Art. 12 RegisterData',
+            detail: 'Sponsored Testnet transfers (82e63669...) & batch anchors (a122fabc...).',
           },
           {
             status: 'live',
-            label: 'Working now: Full Entity CRUD & Consent Gates',
-            detail: 'Hand edit/delete with Undo + agent CRUD tools gated by server caps and confirmation.',
+            label: 'Working now: Full CRUD, Real Map & Background Push',
+            detail: '26 agent tools + hand Undo CRUD, exact GPS pins, IndexedDB inline reply push.',
           },
           {
             status: 'roadmap',
             label: 'Honest roadmap: Concordium Mainnet & Key Vault',
-            detail: 'Testnet sponsor key currently signs demo x402 anchoring; Mainnet moves to user-custodied hardware keys.',
+            detail: 'Testnet sponsor key currently signs demo anchoring; Mainnet moves to hardware custody.',
           },
           {
             status: 'roadmap',
-            label: 'Honest roadmap: Peer-to-Peer Vouching Smart Contract',
-            detail: 'Community cryptographic vouching contract is designed for Mainnet migration.',
+            label: 'Honest roadmap: Vouching & Hash Sync',
+            detail: 'Peer-to-peer vouching contracts & re-minting updated CIS-8004 card hashes on Mainnet.',
           },
         ],
       },
