@@ -55,7 +55,12 @@ export function App() {
 
   useEffect(() => {
     void registerServiceWorker()
-    void useLocationStore.getState().syncWithDeviceIfPermitted()
+    // Read once for a fast first paint, then follow the device so the pin moves with the
+    // person rather than sitting where they were when the app opened.
+    void useLocationStore.getState().syncWithDeviceIfPermitted().then(() => {
+      useLocationStore.getState().startWatching()
+    })
+    return () => useLocationStore.getState().stopWatching()
   }, [])
 
   useEffect(() => {

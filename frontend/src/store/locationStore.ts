@@ -28,6 +28,10 @@ interface LocationState {
   setRadiusKm: (radiusKm: number) => void
   requestDeviceLocation: () => Promise<boolean>
   syncWithDeviceIfPermitted: () => Promise<void>
+  /** Follow the device continuously so the pin moves with the person. */
+  startWatching: () => void
+  /** Stop following. Safe to call when not watching. */
+  stopWatching: () => void
 }
 
 function readStored(): Coordinates | null {
@@ -45,6 +49,22 @@ function readStored(): Coordinates | null {
 }
 
 const stored = typeof localStorage !== 'undefined' ? readStored() : null
+
+let watchId: number | null = null
+let lastSyncedAt = 0
+
+/** Metres between two points, for deciding whether a move is worth a database write. */
+function haversineMetres(a: Coordinates, b: Coordinates): number {
+  const R = 6_371_000
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const dLat = toRad(b.latitude - a.latitude)
+  const dLon = toRad(b.longitude - a.longitude)
+  const lat1 = toRad(a.latitude)
+  const lat2 = toRad(b.latitude)
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(h))
+}
 
 export const useLocationStore = create<LocationState>((set) => ({
   coordinates: stored ?? DEMO_LOCATION,
@@ -136,6 +156,50 @@ export const useLocationStore = create<LocationState>((set) => ({
       )
     })
   },
+
+  /*
+   * Continuous location. The one-shot read left the pin at wherever the person was when
+   * they opened the app, so travelling showed them standing still. This follows the
+   * device instead, and writes to the profile only when the position has moved far enough
+   * to matter, so a stationary phone is not writing every second.
+   */
+  startWatching: () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return
+    if (watchId !== null) return
+    lastSyncedAt = 0
+    watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const next: Coordinates = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        }
+        const prev = useLocationStore.getState().coordinates
+        const moved = prev ? haversineMetres(prev, next) : Infinity
+        useLocationStore.setState({ coordinates: next, source: 'device' })
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)) } catch {}
+        const now = Date.now()
+        if (prev && moved > 50 && now - lastSyncedAt > 60_000) {
+          lastSyncedAt = now
+          const authState = useAuthStore.getState()
+          if (authState.status === 'signed-in') {
+            void authState
+              .updateProfile({ latitude: next.latitude, longitude: next.longitude })
+              .catch(() => {})
+          }
+        }
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 },
+    )
+  },
+
+  stopWatching: () => {
+    if (watchId !== null) {
+      navigator.geolocation.clearWatch(watchId)
+      watchId = null
+    }
+  },
+
 
   syncWithDeviceIfPermitted: async () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation || !navigator.permissions) return
