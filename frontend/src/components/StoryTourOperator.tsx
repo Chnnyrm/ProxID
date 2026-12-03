@@ -27,7 +27,14 @@ import {
 
 import { FoldedPaperArrow } from '@/components/FoldedPaperArrow'
 import { Button } from '@/components/ui/button'
-import { STORY_BEATS, type ScriptedStep, type StoryBeat } from '@/data/storyBeats'
+import {
+  STORY_BEATS,
+  TOTAL_TOUR_DURATION_MS,
+  formatSecondsCue,
+  getCueOffsetSeconds,
+  type ScriptedStep,
+  type StoryBeat,
+} from '@/data/storyBeats'
 import { calculateCardPlacement, type CardPlacementResult } from '@/lib/tourPlacement'
 import { useAuthStore } from '@/store/authStore'
 import { useTourStore } from '@/store/tourStore'
@@ -328,6 +335,10 @@ export function StoryTourOperator() {
 
   if (!isTourActive || tourType !== 'story') return null
 
+  const cueLabel = `${formatSecondsCue(getCueOffsetSeconds(storyBeat, storyStep))} / ${formatSecondsCue(
+    Math.round(TOTAL_TOUR_DURATION_MS / 1000),
+  )}`
+
   const ActSwitcherBar = (
     <div className="flex flex-wrap items-center gap-1 pt-1">
       {STORY_BEATS.map((act, idx) => (
@@ -371,7 +382,7 @@ export function StoryTourOperator() {
               </span>
               {isDemoMode && (
                 <span className="font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
-                  REC DEMO
+                  REC DEMO {cueLabel}
                 </span>
               )}
             </div>
@@ -467,7 +478,7 @@ export function StoryTourOperator() {
               </span>
               {isDemoMode && (
                 <span className="font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1.5 py-0.5 bg-accent/10 font-bold">
-                  REC DEMO
+                  REC DEMO {cueLabel}
                 </span>
               )}
             </div>
@@ -646,7 +657,7 @@ export function StoryTourOperator() {
                 </span>
                 {isDemoMode && (
                   <span className="font-mono text-[8px] uppercase tracking-wider text-accent border border-accent/40 rounded px-1 py-0.5 bg-accent/10 font-bold">
-                    REC
+                    REC {cueLabel}
                   </span>
                 )}
               </div>

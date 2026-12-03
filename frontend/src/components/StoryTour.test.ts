@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { STORY_BEATS } from '@/data/storyBeats'
+import { STORY_BEATS, TOTAL_TOUR_DURATION_MS, formatSecondsCue, getCueOffsetSeconds } from '@/data/storyBeats'
 import { TOTAL_ACTS, useTourStore } from '@/store/tourStore'
 
 describe('Five-Act Story Tour Specification', () => {
-  it('declares exactly 5 narrative acts following the problem -> app -> agent -> risk -> Concordium arc', () => {
+  it('declares exactly 5 narrative acts summing to 3 minutes (180s) for demo recording', () => {
     expect(STORY_BEATS).toHaveLength(TOTAL_ACTS)
+    expect(TOTAL_TOUR_DURATION_MS).toBe(180000)
+    expect(formatSecondsCue(getCueOffsetSeconds(0, -1))).toBe('0:00')
+    expect(formatSecondsCue(Math.round(TOTAL_TOUR_DURATION_MS / 1000))).toBe('3:00')
     expect(STORY_BEATS.map((b) => b.category)).toEqual([
       'problem',
       'app',

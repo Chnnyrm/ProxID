@@ -80,7 +80,7 @@ export const STORY_BEATS: StoryBeat[] = [
       'Finding someone local means trusting a stranger with your home and your money. Open classifieds and word-of-mouth chats leave you guessing who is nearby, who is vetted, and who stands behind the invoice.',
     conceptLesson:
       'Before payments or AI enter the picture, neighborhood discovery already has a physical proximity and accountability gap.',
-    conceptDurationMs: 7000,
+    conceptDurationMs: 6000,
     illustrationComponent: Scene1AmakaNeedsPlumber,
     steps: [
       {
@@ -89,7 +89,7 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="tour-map"]',
         target: '[data-tour="tour-map"]',
         scrollIntoView: true,
-        duration: 9500,
+        duration: 9000,
         narration: [
           'Zoomed out across the city, pins are scattered everywhere.',
           'The skilled people exist, yet distance and reliability remain opaque at a glance.',
@@ -101,7 +101,7 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="nav-services"]',
         target: '[data-tour="nav-services"]',
         scrollIntoView: false,
-        duration: 8500,
+        duration: 9000,
         narration: [
           'Who actually operates inside your radius, at what price, and backed by what identity?',
           'First, structured local discovery tries to organize the chaos.',
@@ -111,7 +111,7 @@ export const STORY_BEATS: StoryBeat[] = [
   },
 
   // -------------------------------------------------------------------------
-  // ACT 2: THE FIX: THE APP + HONEST TURN (~40s total)
+  // ACT 2: THE FIX: THE APP + HONEST TURN (32s total: 0:24 - 0:56)
   // -------------------------------------------------------------------------
   {
     id: 'act-2-app-fix',
@@ -125,7 +125,7 @@ export const STORY_BEATS: StoryBeat[] = [
       'ProxID organizes local providers into a ranked directory with real photos, upfront pricing, live PostGIS radius filtering, and Concordium Verified badges.',
     conceptLesson:
       'Even clean directories still demand filters, forms, and tabs when you simply have an urgent problem.',
-    conceptDurationMs: 7000,
+    conceptDurationMs: 6000,
     illustrationComponent: Scene2TrustAndVerified,
     steps: [
       {
@@ -135,7 +135,7 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-service-card"]',
         fallbackTarget: '[data-tour="nav-services"]',
         scrollIntoView: true,
-        duration: 8500,
+        duration: 7000,
         noteOnSkip: 'Directory ready. Empty accounts show ranked services as soon as local providers list them.',
         narration: [
           'Ranked local services display real photos, transparent pricing, and verified distance within your radius.',
@@ -148,7 +148,7 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-verified-badge"]',
         fallbackTarget: '[data-tour="nav-services"]',
         scrollIntoView: true,
-        duration: 8000,
+        duration: 6000,
         narration: [
           'Verified badges indicate a person has proved zero-knowledge humanity and adulthood without sharing private IDs.',
         ],
@@ -159,7 +159,7 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="tour-category-filter"]',
         target: '[data-tour="tour-category-filter"]',
         scrollIntoView: true,
-        duration: 9000,
+        duration: 7000,
         narration: [
           'Honest turn: But forms are still friction, and a person with a bursting pipe or a sore back does not want to browse categories and filter sliders.',
         ],
@@ -170,7 +170,7 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="tour-offer-service"]',
         target: '[data-tour="tour-offer-service"]',
         scrollIntoView: true,
-        duration: 7500,
+        duration: 6000,
         narration: [
           'Tradespeople in the field do not want to tap through multi-field forms either. One conversation should do the heavy lifting.',
         ],
@@ -179,7 +179,7 @@ export const STORY_BEATS: StoryBeat[] = [
   },
 
   // -------------------------------------------------------------------------
-  // ACT 3: THE FIX: THE AGENT (~60s total)
+  // ACT 3: THE FIX: THE AGENT (44s total: 0:56 - 1:40)
   // -------------------------------------------------------------------------
   {
     id: 'act-3-agent-fix',
@@ -193,7 +193,7 @@ export const STORY_BEATS: StoryBeat[] = [
       'proxidAI translates raw symptoms directly into ranked trades, remembers prior turns even when fallback heuristics run, and executes real create, edit, and delete operations.',
     conceptLesson:
       'Natural language handles discovery, memory, and marketplace CRUD in one continuous assistant thread.',
-    conceptDurationMs: 7000,
+    conceptDurationMs: 6000,
     illustrationComponent: Scene3VoiceScout,
     steps: [
       {
@@ -203,7 +203,7 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-agent-input"]',
         action: { type: 'fill', value: 'my back hurts' },
         scrollIntoView: true,
-        duration: 13000,
+        duration: 10000,
         narration: [
           'A person does not guess category names. Typing "my back hurts" maps directly to local physiotherapists and massage therapists.',
           'Even if the upstream language model degrades, deterministic local intent routing keeps search working.',
@@ -216,7 +216,7 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-agent-input"]',
         action: { type: 'fill', value: 'find me a plumber' },
         scrollIntoView: true,
-        duration: 13000,
+        duration: 10000,
         narration: [
           'Next, "find me a plumber" invokes tool calls to rank nearby verified providers and surface one-tap shortlist chips.',
           'Full CRUD tools also let users create, update, close, or delete their own jobs and listings right here.',
@@ -229,7 +229,7 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-agent-input"]',
         action: { type: 'fill', value: 'what did I just ask?' },
         scrollIntoView: true,
-        duration: 13000,
+        duration: 9000,
         narration: [
           'Conversation memory persists across navigation and page reloads: asking "what did I just ask?" recalls previous turns verbatim.',
         ],
@@ -241,7 +241,7 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-service-card"]',
         fallbackTarget: '[data-tour="tour-offer-service"]',
         scrollIntoView: true,
-        duration: 14000,
+        duration: 9000,
         narration: [
           'A provider asks proxidAI to create a service listing, and it appears live right here on /services -- alongside hand edit, pause, and soft-delete controls.',
         ],
@@ -250,7 +250,7 @@ export const STORY_BEATS: StoryBeat[] = [
   },
 
   // -------------------------------------------------------------------------
-  // ACT 4: THE PROBLEM WITH THE AGENT (~40s total)
+  // ACT 4: THE PROBLEM WITH THE AGENT (28s total: 1:40 - 2:08)
   // -------------------------------------------------------------------------
   {
     id: 'act-4-agent-problem',
@@ -264,7 +264,7 @@ export const STORY_BEATS: StoryBeat[] = [
       'Now an AI agent can book a stranger and try to spend your money. Why would you trust the agent either? How do you know it is who it claims to be, what it is allowed to spend, and what it actually did?',
     conceptLesson:
       'Autonomy without cryptographic identity, server-side spending caps, and human consent gates creates an unacceptable blank check.',
-    conceptDurationMs: 7000,
+    conceptDurationMs: 6000,
     illustrationComponent: Scene8AgentConsentGuards,
     steps: [
       {
@@ -274,7 +274,7 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-consent"]',
         fallbackTarget: '[data-tour="tour-agent-identity"]',
         scrollIntoView: true,
-        duration: 11000,
+        duration: 8000,
         narration: [
           'Every payment request and destructive delete halts before execution until an explicit human consent gate approves it.',
           'Server-enforced guardrails apply first: 5,000 CCD per-payment cap, 20,000 CCD daily cap, and a deny-by-default recipient allowlist.',
@@ -286,7 +286,7 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="tour-mic"]',
         target: '[data-tour="tour-mic"]',
         scrollIntoView: true,
-        duration: 11000,
+        duration: 7000,
         narration: [
           'Ask proxidAI to delete open jobs or settle a bill, and it names exact affected records and waits for confirmation.',
         ],
@@ -297,7 +297,7 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="nav-jobs"]',
         target: '[data-tour="nav-jobs"]',
         scrollIntoView: false,
-        duration: 11000,
+        duration: 7000,
         narration: [
           'Still, UI warnings alone are just software promises. You need cryptographic proof of the human, the agent, the payment, and the log.',
         ],
@@ -306,7 +306,7 @@ export const STORY_BEATS: StoryBeat[] = [
   },
 
   // -------------------------------------------------------------------------
-  // ACT 5: THE FIX: CONCORDIUM + CLOSING HONESTY CARD (~70s total)
+  // ACT 5: THE FIX: CONCORDIUM + CLOSING HONESTY CARD (52s total: 2:08 - 3:00)
   // -------------------------------------------------------------------------
   {
     id: 'act-5-concordium-fix',
@@ -320,7 +320,7 @@ export const STORY_BEATS: StoryBeat[] = [
       'Concordium closes the accountability loop across all four layers: zero-knowledge human verification, public CIS-8004 agent NFTs, gas-sponsored x402 settlement across three distinct accounts, and immutable Article 12 audit anchoring.',
     conceptLesson:
       'Every claim in ProxID points to an inspectable on-chain record or states honestly where testnet boundaries remain.',
-    conceptDurationMs: 7000,
+    conceptDurationMs: 6000,
     illustrationComponent: Scene6ConcordiumSettlement,
     steps: [
       {
@@ -329,7 +329,7 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="tour-verification-card"]',
         target: '[data-tour="tour-verification-card"]',
         scrollIntoView: true,
-        duration: 11000,
+        duration: 9000,
         narration: [
           'Client and provider verify as unique humans over age 18 using Concordium zero-knowledge proofs -- never exposing raw passports.',
         ],
@@ -341,7 +341,7 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-registry-bar"]',
         fallbackTarget: '[data-tour="tour-agent-identity"]',
         scrollIntoView: true,
-        duration: 12000,
+        duration: 9000,
         narration: [
           'Both proxidAI (token #1421) and Apex Facility Services Agent (token #1600) are registered on CIS-8004 contract 12802,0.',
           'Each opens with a five-point live verification: official registry, Active status, card URL match, SHA-256 hash match, and NFT owner match.',
@@ -354,7 +354,7 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="tour-job-card"]',
         fallbackTarget: '[data-tour="nav-jobs"]',
         scrollIntoView: true,
-        duration: 12000,
+        duration: 9000,
         narration: [
           'Inside the job room, x402 settles across three separate Concordium Testnet accounts: sponsor/agent, human client, and human provider -- yielding a real explorer hash.',
         ],
@@ -365,7 +365,7 @@ export const STORY_BEATS: StoryBeat[] = [
         waitFor: '[data-tour="tour-activity-header"]',
         target: '[data-tour="tour-activity-header"]',
         scrollIntoView: true,
-        duration: 12000,
+        duration: 9000,
         narration: [
           'Every agent action and settlement produces an EU AI Act Article 12 audit hash anchored to Concordium Testnet via RegisterData.',
         ],
@@ -375,7 +375,7 @@ export const STORY_BEATS: StoryBeat[] = [
         route: '/services',
         waitFor: '[data-tour="nav-services"]',
         target: '[data-tour="nav-services"]',
-        duration: 16000,
+        duration: 10000,
         isClosingCard: true,
         narration: [
           'Everything verified on Concordium Testnet today -- and what remains honest roadmap before Mainnet launch.',
@@ -416,3 +416,36 @@ export const STORY_BEATS: StoryBeat[] = [
     ],
   },
 ]
+
+export const TOTAL_TOUR_DURATION_MS = STORY_BEATS.reduce(
+  (sum, beat) =>
+    sum + beat.conceptDurationMs + beat.steps.reduce((stepSum, step) => stepSum + step.duration, 0),
+  0,
+)
+
+export function getCueOffsetSeconds(actIndex: number, stepIndex: number): number {
+  let elapsedMs = 0
+  for (let i = 0; i < STORY_BEATS.length; i += 1) {
+    const beat = STORY_BEATS[i]
+    if (!beat) continue
+    if (i < actIndex) {
+      elapsedMs += beat.conceptDurationMs
+      for (const s of beat.steps) elapsedMs += s.duration
+    } else if (i === actIndex) {
+      if (stepIndex >= 0) {
+        elapsedMs += beat.conceptDurationMs
+        for (let j = 0; j < stepIndex && j < beat.steps.length; j += 1) {
+          elapsedMs += beat.steps[j]?.duration ?? 0
+        }
+      }
+      break
+    }
+  }
+  return Math.round(elapsedMs / 1000)
+}
+
+export function formatSecondsCue(seconds: number): string {
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return `${m}:${String(s).padStart(2, '0')}`
+}
