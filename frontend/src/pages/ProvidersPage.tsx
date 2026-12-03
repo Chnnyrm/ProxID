@@ -154,21 +154,31 @@ export function ProvidersPage() {
     [processedProviders, visibleCount],
   )
 
-  // Map Points
+  // Map Points strictly from providers' real DB coordinates (never fake onto user's pin)
   const mapPoints = useMemo<MapPoint[]>(
     () =>
-      processedProviders.map((provider) => ({
-        id: provider.id,
-        kind: 'provider',
-        latitude: coordinates.latitude,
-        longitude: coordinates.longitude,
-        title: provider.display_name,
-        subtitle: provider.services[0]?.title ?? 'Local tradesperson',
-        price: provider.services[0]?.price ?? null,
-        distanceKm: provider.distance_km,
-        verified: provider.concordium_verified,
-      })),
-    [processedProviders, coordinates.latitude, coordinates.longitude],
+      processedProviders
+        .filter(
+          (provider): provider is Provider & { latitude: number; longitude: number } =>
+            typeof provider.latitude === 'number' &&
+            Number.isFinite(provider.latitude) &&
+            typeof provider.longitude === 'number' &&
+            Number.isFinite(provider.longitude),
+        )
+        .map((provider) => ({
+          id: provider.id,
+          kind: 'provider',
+          latitude: provider.latitude,
+          longitude: provider.longitude,
+          title: provider.display_name,
+          subtitle: provider.services[0]?.title ?? 'Local tradesperson',
+          price: provider.services[0]?.price ?? null,
+          distanceKm: provider.distance_km,
+          verified: provider.concordium_verified,
+          isInsideRadius:
+            radiusKm <= 0 || provider.distance_km === null || provider.distance_km <= radiusKm,
+        })),
+    [processedProviders, radiusKm],
   )
 
   // Handle Publish Form Submit

@@ -8,7 +8,8 @@
  * - If provider has no avatar, a cartoon face.
  * - Verified providers display the official Concordium mark from /brands/concordium.svg.
  * - Service pins use Ink (#474329); Job pins use Accent (#FC75B4).
- * - Radially destacks overlapping points.
+ * - Renders every pin at its actual database (latitude, longitude) coordinate, never in a fake ring.
+ * - Shows caller's own profile pin inside the viewing radius circle so zooming out reveals distant pins cleanly.
  * - Pure ASCII.
  */
 
@@ -19,6 +20,7 @@ import { Circle, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } 
 
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMapConfig } from '@/hooks/useProviders'
+import { useAuthStore } from '@/store/authStore'
 import { distance as formatDistance, money } from '@/lib/format'
 import { createClusterIcon, createPinIcon } from '@/lib/mapPins'
 import type { Coordinates } from '@/lib/contracts'
@@ -41,42 +43,21 @@ export interface MapPoint {
 const FALLBACK_TILE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
 const FALLBACK_ATTRIBUTION = 'OpenStreetMap contributors'
 
-/** Offset overlapping pins on a radial circle so all pins are distinguishable and clickable. */
-function destackPoints(rawPoints: MapPoint[]): MapPoint[] {
-  const coordMap = new Map<string, MapPoint[]>()
-  for (const point of rawPoints) {
-    if (
-      typeof point.latitude !== 'number' ||
-      isNaN(point.latitude) ||
-      typeof point.longitude !== 'number' ||
-      isNaN(point.longitude)
-    ) {
-      continue
-    }
-    const key = `${point.latitude.toFixed(4)},${point.longitude.toFixed(4)}`
-    if (!coordMap.has(key)) coordMap.set(key, [])
-    coordMap.get(key)!.push(point)
-  }
+function hasRealCoordinates(pt: MapPoint): boolean {
+  return (
+    typeof pt.latitude === 'number' &&
+    Number.isFinite(pt.latitude) &&
+    typeof pt.longitude === 'number' &&
+    Number.isFinite(pt.longitude)
+  )
+}
 
-  const result: MapPoint[] = []
-  for (const group of coordMap.values()) {
-    const single = group[0]
-    if (group.length === 1 && single) {
-      result.push(single)
-    } else {
-      const radiusDeg = 0.0016
-      group.forEach((pt, idx) => {
-        const angle = (idx * 2 * Math.PI) / group.length
-        const cosLat = Math.cos((pt.latitude * Math.PI) / 180) || 1
-        result.push({
-          ...pt,
-          latitude: pt.latitude + Math.sin(angle) * radiusDeg,
-          longitude: pt.longitude + (Math.cos(angle) * radiusDeg) / cosLat,
-        })
-      })
-    }
-  }
-  return result
+function initialZoomForRadius(radiusKm: number): number {
+  if (radiusKm <= 1) return 15
+  if (radiusKm <= 3) return 14
+  if (radiusKm <= 7) return 13
+  if (radiusKm <= 15) return 12
+  return 11
 }
 
 function InvalidateOnMount() {
@@ -106,11 +87,11 @@ function ClearOnMapClick({ onClear }: { onClear: () => void }) {
 }
 
 function MapMarkersAndClusters({
-  destackedPoints,
+  exactPoints,
   selectedId,
   onSelect,
 }: {
-  destackedPoints: MapPoint[]
+  exactPoints: MapPoint[]
   selectedId: string | null
   onSelect?: (point: MapPoint) => void
 }) {
@@ -123,18 +104,18 @@ function MapMarkersAndClusters({
     },
   })
 
-  // Cluster points when zoomed out past threshold (zoom <= 11)
-  const isClustered = zoom <= 11
+  // Only cluster at continental scale (zoom <= 5) so zooming out across cities shows individual pins at exact coordinates
+  const isClustered = zoom <= 5
 
   const { clusters, individualPoints } = useMemo(() => {
     if (!isClustered) {
-      return { clusters: [], individualPoints: destackedPoints }
+      return { clusters: [], individualPoints: exactPoints }
     }
 
     const step = 360 / Math.pow(2, zoom + 2)
     const grid = new Map<string, MapPoint[]>()
 
-    for (const pt of destackedPoints) {
+    for (const pt of exactPoints) {
       const key = `${Math.floor(pt.latitude / step)}_${Math.floor(pt.longitude / step)}`
       const cell = grid.get(key)
       if (cell) {
@@ -161,24 +142,25 @@ function MapMarkersAndClusters({
       } else {
         const avgLat = group.reduce((sum, p) => sum + p.latitude, 0) / group.length
         const avgLng = group.reduce((sum, p) => sum + p.longitude, 0) / group.length
+        const anyInside = group.some((p) => p.isInsideRadius !== false)
         const allJobs = group.every((p) => p.kind === 'job')
         clusterList.push({
           id: `cluster-${key}`,
           latitude: avgLat,
           longitude: avgLng,
           count: group.length,
-          dimmed: false,
+          dimmed: !anyInside,
           isJob: allJobs,
         })
       }
     }
 
     return { clusters: clusterList, individualPoints: individuals }
-  }, [destackedPoints, isClustered, zoom])
+  }, [exactPoints, isClustered, zoom])
 
   return (
     <>
-      {/* Clusters */}
+      {/* Clusters at extreme continental zoom */}
       {clusters.map((cluster) => (
         <Marker
           key={cluster.id}
@@ -186,7 +168,7 @@ function MapMarkersAndClusters({
           icon={createClusterIcon(cluster.count, cluster.dimmed, cluster.isJob)}
           eventHandlers={{
             click: () => {
-              map.setView([cluster.latitude, cluster.longitude], Math.min(zoom + 3, 14), {
+              map.setView([cluster.latitude, cluster.longitude], Math.min(zoom + 4, 13), {
                 animate: true,
               })
             },
@@ -194,7 +176,7 @@ function MapMarkersAndClusters({
         />
       ))}
 
-      {/* Individual Points */}
+      {/* Individual Points at their exact database coordinates */}
       {individualPoints.map((point) => (
         <Marker
           key={point.id}
@@ -207,7 +189,7 @@ function MapMarkersAndClusters({
               price: point.price,
               avatarUrl: point.avatarUrl,
               verified: point.verified,
-              dimmed: false,
+              dimmed: point.isInsideRadius === false,
             },
             point.id === selectedId,
           )}
@@ -221,7 +203,7 @@ function MapMarkersAndClusters({
             <div className="min-w-[190px] p-1 text-ink font-sans">
               <div className="flex items-center justify-between gap-2 border-b border-line pb-1.5">
                 <span className="font-mono text-[9px] uppercase tracking-wider text-muted">
-                  {point.kind === 'provider' ? 'Provider Node' : 'Job Listing'}
+                  {point.kind === 'provider' ? 'Service Pin' : 'Job Listing'}
                 </span>
                 {point.verified && (
                   <span className="flex items-center gap-1 font-mono text-[9px] text-ink font-bold">
@@ -257,7 +239,7 @@ function MapMarkersAndClusters({
                     href={point.href}
                     className="inline-block w-full text-center rounded-lg border border-structural bg-surface py-1 text-xs font-semibold text-ink hover:bg-sunken transition-colors"
                   >
-                    {point.kind === 'provider' ? 'View Profile' : 'Inspect Job'}
+                    {point.kind === 'provider' ? 'Inspect Service' : 'Inspect Job'}
                   </a>
                 ) : (
                   <div className="text-[10px] text-muted font-mono text-center">
@@ -280,6 +262,7 @@ export function NeighborhoodMap({
   loading,
   height = 480,
   onSelect,
+  showUserPin = true,
 }: {
   center: Coordinates
   radiusKm: number
@@ -287,11 +270,13 @@ export function NeighborhoodMap({
   loading: boolean
   height?: number | string
   onSelect?: (point: MapPoint) => void
+  showUserPin?: boolean
 }) {
   const { data: mapConfig } = useMapConfig()
+  const user = useAuthStore((state) => state.user)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  const destackedPoints = useMemo(() => destackPoints(points), [points])
+  const exactPoints = useMemo(() => points.filter(hasRealCoordinates), [points])
 
   const tileUrl = mapConfig?.tile_url ?? FALLBACK_TILE
   const attribution = mapConfig?.attribution ?? FALLBACK_ATTRIBUTION
@@ -310,8 +295,8 @@ export function NeighborhoodMap({
 
       <MapContainer
         center={[center.latitude, center.longitude]}
-        zoom={14}
-        scrollWheelZoom={false}
+        zoom={initialZoomForRadius(radiusKm)}
+        scrollWheelZoom={true}
         className="h-full w-full"
         attributionControl
       >
@@ -334,8 +319,39 @@ export function NeighborhoodMap({
           />
         ) : null}
 
+        {showUserPin ? (
+          <Marker
+            position={[center.latitude, center.longitude]}
+            icon={createPinIcon(
+              {
+                id: 'self-profile-pin',
+                kind: 'me',
+                title: user?.display_name ?? 'Your location',
+                avatarUrl: user?.avatar_url,
+                verified: Boolean(user?.concordium_verified),
+              },
+              false,
+            )}
+            zIndexOffset={600}
+          >
+            <Popup className="proxid-editorial-popup">
+              <div className="min-w-[170px] p-1 text-ink font-sans">
+                <div className="font-mono text-[9px] uppercase tracking-wider text-muted border-b border-line pb-1">
+                  Your Profile Pin
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-ink">
+                  {user?.display_name ?? 'You'}
+                </p>
+                <p className="text-xs text-muted">
+                  {user?.neighbourhood || `${center.latitude.toFixed(4)}, ${center.longitude.toFixed(4)}`}
+                </p>
+              </div>
+            </Popup>
+          </Marker>
+        ) : null}
+
         <MapMarkersAndClusters
-          destackedPoints={destackedPoints}
+          exactPoints={exactPoints}
           selectedId={selectedId}
           onSelect={(pt) => {
             setSelectedId(pt.id)

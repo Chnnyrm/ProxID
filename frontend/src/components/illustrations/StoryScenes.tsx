@@ -30,6 +30,7 @@ function PaperPointer({
   y,
   angle = 0,
   label,
+  labelOffset,
   delay = 0.32,
   reduced = false,
 }: {
@@ -37,26 +38,22 @@ function PaperPointer({
   y: number
   angle?: number
   label?: string
+  labelOffset?: { dx: number; dy: number; anchor?: 'start' | 'middle' | 'end' }
   delay?: number
   reduced?: boolean
 }) {
-  if (reduced) {
-    return (
-      <g transform={`translate(${x}, ${y}) rotate(${angle})`}>
-        <polygon points="0,0 -16,-8 -12,0 -16,8" fill="#FC75B4" stroke="#474329" strokeWidth="1.5" />
-      </g>
-    )
-  }
+  const rad = (angle * Math.PI) / 180
+  const defaultDx = -Math.cos(rad) * 25
+  const defaultDy = -Math.sin(rad) * 25
+  const labelDx = labelOffset?.dx ?? defaultDx
+  const labelDy = labelOffset?.dy ?? defaultDy
+  const labelAnchor =
+    labelOffset?.anchor ?? (Math.abs(defaultDx) < 6 ? 'middle' : defaultDx < 0 ? 'end' : 'start')
 
-  return (
-    <motion.g
-      initial={{ opacity: 0, x: x - 18, y: y }}
-      animate={{ opacity: 1, x, y }}
-      transition={{ delay, duration: 0.4, ease: paperEase }}
-      className="pointer-events-none"
-    >
+  const pointerContent = (
+    <>
       <g transform={`rotate(${angle})`}>
-        {/* Paper folded arrow */}
+        {/* Paper folded arrow with tip at (0,0) */}
         <polygon
           points="0,0 -20,-10 -15,0 -20,10"
           fill="#FAF4ED"
@@ -64,20 +61,40 @@ function PaperPointer({
           strokeWidth="2"
         />
         <polygon points="-15,0 -20,-10 0,0" fill="#FC75B4" fillOpacity="0.8" />
-        {label && (
-          <text
-            x="-24"
-            y="3"
-            fill="#474329"
-            fontSize="7"
-            fontFamily="monospace"
-            fontWeight="bold"
-            textAnchor="end"
-          >
-            {label}
-          </text>
-        )}
       </g>
+      {label && (
+        <text
+          x={labelDx}
+          y={labelDy}
+          fill="#474329"
+          fontSize="7"
+          fontFamily="monospace"
+          fontWeight="bold"
+          textAnchor={labelAnchor}
+          dominantBaseline="central"
+        >
+          {label}
+        </text>
+      )}
+    </>
+  )
+
+  if (reduced) {
+    return (
+      <g transform={`translate(${x}, ${y})`} className="pointer-events-none">
+        {pointerContent}
+      </g>
+    )
+  }
+
+  return (
+    <motion.g
+      initial={{ opacity: 0, x: x - Math.cos(rad) * 18, y: y - Math.sin(rad) * 18 }}
+      animate={{ opacity: 1, x, y }}
+      transition={{ delay, duration: 0.4, ease: paperEase }}
+      className="pointer-events-none"
+    >
+      {pointerContent}
     </motion.g>
   )
 }
@@ -248,7 +265,15 @@ export function Scene1AmakaNeedsPlumber({
       </motion.g>
 
       {/* Directional Paper Pointer pointing to plumber pin */}
-      <PaperPointer x={294} y={88} angle={-15} label="TUNDE" delay={0.7} reduced={shouldReduce} />
+      <PaperPointer
+        x={277}
+        y={91}
+        angle={150}
+        label="TUNDE"
+        labelOffset={{ dx: 24, dy: -12, anchor: 'start' }}
+        delay={0.7}
+        reduced={shouldReduce}
+      />
 
       {/* Subtle Pink Pulse on plumber pin */}
       <PinkPulse cx={270} cy={95} r={8} delay={0.8} reduced={shouldReduce} />
@@ -488,8 +513,16 @@ export function Scene3VoiceScout({
         </text>
       </motion.g>
 
-      {/* Directional Paper Pointer pointing to Mic */}
-      <PaperPointer x={148} y={106} angle={180} label="VOICE" delay={0.6} reduced={shouldReduce} />
+      {/* Directional Paper Pointer pointing from Voice/Mic to proxidAI */}
+      <PaperPointer
+        x={232}
+        y={108}
+        angle={0}
+        label="VOICE"
+        labelOffset={{ dx: -10, dy: -16, anchor: 'middle' }}
+        delay={0.6}
+        reduced={shouldReduce}
+      />
 
       {/* Pink Pulse on Mic */}
       <PinkPulse cx={173} cy={106} r={24} delay={0.5} reduced={shouldReduce} />
@@ -598,7 +631,7 @@ export function Scene4TundeWithVan({
       </motion.g>
 
       {/* Directional Paper Pointer pointing to Job card */}
-      <PaperPointer x={170} y={53} angle={0} label="MATCH" delay={0.65} reduced={shouldReduce} />
+      <PaperPointer x={174} y={53} angle={0} label="MATCH" delay={0.65} reduced={shouldReduce} />
 
       {/* Pink Pulse ring */}
       <PinkPulse cx={282} cy={49} r={14} delay={0.7} reduced={shouldReduce} />
@@ -737,8 +770,16 @@ export function Scene5EscrowSecurity({
         <path d="M197 165L199 167L204 163" stroke="#474329" strokeWidth="1.5" strokeLinecap="round" />
       </motion.g>
 
-      {/* Directional Paper Pointer */}
-      <PaperPointer x={232} y={102} angle={0} label="VAULT" delay={0.8} reduced={shouldReduce} />
+      {/* Directional Paper Pointer pointing to Vault */}
+      <PaperPointer
+        x={132}
+        y={76}
+        angle={0}
+        label="VAULT"
+        labelOffset={{ dx: -10, dy: -16, anchor: 'middle' }}
+        delay={0.8}
+        reduced={shouldReduce}
+      />
 
       {/* Pink Pulse */}
       <PinkPulse cx={180} cy={102} r={22} delay={0.65} reduced={shouldReduce} />
@@ -847,8 +888,16 @@ export function Scene6ConcordiumSettlement({
         </text>
       </motion.g>
 
-      {/* Directional Paper Pointer */}
-      <PaperPointer x={65} y={98} angle={180} label="RECEIPT" delay={0.6} reduced={shouldReduce} />
+      {/* Directional Paper Pointer pointing into Receipt */}
+      <PaperPointer
+        x={64}
+        y={98}
+        angle={0}
+        label="RECEIPT"
+        labelOffset={{ dx: -16, dy: -16, anchor: 'middle' }}
+        delay={0.6}
+        reduced={shouldReduce}
+      />
 
       {/* Pink Pulse */}
       <PinkPulse cx={115} cy={98} r={16} delay={0.5} reduced={shouldReduce} />
@@ -979,8 +1028,8 @@ export function Scene7ZeroKnowledgeIdentity({
         </text>
       </motion.g>
 
-      {/* Directional Paper Pointer */}
-      <PaperPointer x={205} y={95} angle={180} label="PRIVATE" delay={0.75} reduced={shouldReduce} />
+      {/* Directional Paper Pointer pointing to Verified badge */}
+      <PaperPointer x={212} y={82} angle={0} label="ZK PROOF" delay={0.75} reduced={shouldReduce} />
 
       {/* Pink Pulse */}
       <PinkPulse cx={267} cy={95} r={26} delay={0.8} reduced={shouldReduce} />
@@ -1099,8 +1148,16 @@ export function Scene8AgentConsentGuards({
         </text>
       </motion.g>
 
-      {/* Directional Paper Pointer pointing to Approve button */}
-      <PaperPointer x={205} y={135} angle={180} label="CONSENT" delay={0.65} reduced={shouldReduce} />
+      {/* Directional Paper Pointer pointing to Approve (x402) */}
+      <PaperPointer
+        x={213}
+        y={135}
+        angle={0}
+        label="CONSENT"
+        labelOffset={{ dx: -10, dy: -18, anchor: 'middle' }}
+        delay={0.65}
+        reduced={shouldReduce}
+      />
 
       {/* Pink Pulse */}
       <PinkPulse cx={260} cy={135} r={18} delay={0.7} reduced={shouldReduce} />

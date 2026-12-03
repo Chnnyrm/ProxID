@@ -37,6 +37,16 @@ export function useMapAllProviders() {
   })
 }
 
+/** All active service listings across their real coordinates without radius filtering. */
+export function useMapAllListings() {
+  const coordinates = useLocationStore((state) => state.coordinates)
+  return useQuery({
+    queryKey: ['listings', 'map-all', coordinates.latitude, coordinates.longitude],
+    queryFn: () => providerService.listingsNearby(coordinates, 0, false, 100),
+    placeholderData: keepPreviousData,
+  })
+}
+
 /** Providers matching a word. */
 export function useProviderSearch(query: string) {
   return useQuery({

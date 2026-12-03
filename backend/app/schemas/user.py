@@ -136,6 +136,8 @@ class ProviderOut(UserOut):
     """
 
     distance_km: float | None = None
+    latitude: float | None = None
+    longitude: float | None = None
     completed_jobs: int = 0
     average_rating: float | None = None
     rating_count: int = 0

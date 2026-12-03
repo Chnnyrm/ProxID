@@ -14,6 +14,7 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.errors import AuthorizationError, NotFoundError, ValidationError
+from ..core.geo import extract_coordinates
 from ..crud import category as category_crud
 from ..crud import job as job_crud
 from ..crud import service as service_crud
@@ -244,10 +245,15 @@ class UserService:
             ]
             names = await category_crud.names_by_ids(db, category_ids)
             completed = await job_crud.count_completed_for_provider(db, provider.id)
+            lat, lon = provider.latitude, provider.longitude
+            if lat is None or lon is None:
+                lat, lon = extract_coordinates(provider.last_location)
             cards.append(
                 ProviderOut(
                     **to_user_out(provider).model_dump(),
                     distance_km=round(distance_metres / 1000.0, 2),
+                    latitude=lat,
+                    longitude=lon,
                     completed_jobs=completed,
                     average_rating=None,
                     rating_count=0,

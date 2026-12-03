@@ -46,3 +46,24 @@ def test_extract_coordinates_never_raises_on_a_bad_geometry() -> None:
     """One malformed row must not break a list endpoint."""
     assert extract_coordinates("not a geometry") == (None, None)
     assert extract_coordinates(None) == (None, None)
+
+
+def test_provider_out_preserves_coordinates() -> None:
+    """Providers on /map must receive their real coordinates, never None by omission."""
+    import uuid
+    from datetime import datetime, timezone
+    from app.schemas.user import ProviderOut
+
+    p = ProviderOut(
+        id=uuid.uuid4(),
+        display_name="Tunde Balogun",
+        role="provider",
+        concordium_verified=True,
+        is_demo=True,
+        created_at=datetime.now(timezone.utc),
+        distance_km=0.9,
+        latitude=6.5155,
+        longitude=3.3652,
+    )
+    assert p.latitude == 6.5155
+    assert p.longitude == 3.3652
