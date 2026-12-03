@@ -443,6 +443,9 @@ export function StoryTourOperator() {
 
           <div className="flex-1 overflow-y-auto py-2.5 space-y-2.5 pr-0.5">
             <div className="space-y-1.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent">
+                {ev.sectionLabel}
+              </div>
               <h2 className="font-display text-base sm:text-xl font-bold uppercase tracking-tight text-ink leading-tight">
                 {ev.headline}
               </h2>
@@ -459,40 +462,95 @@ export function StoryTourOperator() {
               <p className="text-xs text-ink/90 leading-relaxed">{ev.summary}</p>
             </div>
 
-            <div
-              className={`grid gap-2 ${
-                ev.images.length >= 3
-                  ? 'grid-cols-2 sm:grid-cols-3'
-                  : ev.images.length === 2
-                    ? 'grid-cols-2'
-                    : 'grid-cols-1'
-              }`}
-            >
-              {ev.images.map((img) => (
-                <figure
-                  key={img.src}
-                  className="rounded-xl border border-line bg-page p-1.5 sm:p-2 flex flex-col gap-1"
-                >
-                  <img
-                    src={img.src}
-                    alt={img.alt}
-                    className={`w-full object-contain rounded-lg bg-surface ${
-                      ev.images.length >= 2 ? 'max-h-[120px] sm:max-h-[175px]' : 'max-h-[180px] sm:max-h-[220px]'
-                    }`}
-                  />
-                  <figcaption className="text-[9px] sm:text-[10px] font-mono text-muted leading-snug text-center">
-                    {img.caption}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
+            {ev.artefactBanner && (
+              <div
+                className={`rounded-xl border-2 p-3 space-y-1.5 ${
+                  ev.artefactBanner.tone === 'live'
+                    ? 'border-emerald-600/40 bg-emerald-50/40'
+                    : ev.artefactBanner.tone === 'warning'
+                      ? 'border-accent/60 bg-accent/10'
+                      : 'border-dashed border-structural bg-sunken/40'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink">
+                    {ev.artefactBanner.badgeLabel}
+                  </span>
+                  {ev.artefactBanner.showConcordiumBadge && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-structural bg-surface px-2.5 py-0.5 text-[10px] font-mono font-bold text-ink">
+                      <img src="/brands/concordium.svg" alt="Concordium" className="h-3.5 w-3.5" />
+                      Verified by Concordium
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-ink leading-relaxed font-medium">
+                  {ev.artefactBanner.statement}
+                </p>
+              </div>
+            )}
+
+            {ev.images.length > 0 && (
+              <div className="grid grid-cols-1 gap-2.5">
+                {ev.images.map((img) => (
+                  <figure
+                    key={img.src}
+                    className="rounded-xl border border-line bg-page p-2 flex flex-col gap-1.5"
+                  >
+                    <img
+                      src={img.src}
+                      alt={img.alt}
+                      className="w-full max-h-[250px] sm:max-h-[320px] object-contain rounded-lg bg-surface"
+                    />
+                    <figcaption className="text-[10px] font-mono text-muted leading-snug text-center">
+                      {img.caption}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+
+            {ev.comparison && (
+              <div className="grid grid-cols-1 gap-2">
+                <div className="rounded-xl border border-emerald-600/40 bg-page p-2.5 space-y-1">
+                  <div className="font-mono text-[10px] font-bold uppercase text-emerald-700">
+                    {ev.comparison.leftTitle}
+                  </div>
+                  <ul className="space-y-0.5 text-xs text-ink">
+                    {ev.comparison.leftItems.map((item) => (
+                      <li key={item}>- {item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-xl border border-structural/40 bg-sunken/40 p-2.5 space-y-1">
+                  <div className="font-mono text-[10px] font-bold uppercase text-ink">
+                    {ev.comparison.rightTitle}
+                  </div>
+                  <ul className="space-y-0.5 text-xs text-ink">
+                    {ev.comparison.rightItems.map((item) => (
+                      <li key={item}>- {item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {ev.codeBlock && (
+              <div className="rounded-xl border border-line bg-sunken/50 p-2.5 space-y-1">
+                <div className="font-mono text-[9px] font-bold uppercase text-muted">
+                  {ev.codeBlock.label}
+                </div>
+                <pre className="font-mono text-[11px] text-ink whitespace-pre-wrap break-words leading-relaxed">
+                  {ev.codeBlock.content}
+                </pre>
+              </div>
+            )}
 
             {ev.facts.length > 0 && (
-              <div className="grid gap-1.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-1.5">
                 {ev.facts.map((fact) => (
                   <div
                     key={fact.label}
-                    className="rounded-xl border border-line bg-sunken/40 px-2.5 py-1.5 text-[11px]"
+                    className="rounded-xl border border-line bg-sunken/40 px-2.5 py-2 text-[11px]"
                   >
                     <div className="font-mono font-bold uppercase text-[9px] text-muted">
                       {fact.label}
@@ -594,16 +652,18 @@ export function StoryTourOperator() {
           </div>
 
           <div className="flex-1 overflow-y-auto py-2.5 space-y-2.5 pr-0.5">
-            <div>
+            <div className="space-y-2">
               <h2 className="font-display text-lg sm:text-xl font-bold uppercase tracking-tight text-ink">
-                What Works Today vs Honest Roadmap
+                Concordium Testnet Proof Summary
               </h2>
-              <p className="mt-1 text-xs text-muted">
-                Verified on Concordium Testnet right now versus work intentionally scoped for Mainnet.
-              </p>
+              {currentStep.closingQuote && (
+                <blockquote className="rounded-xl border-2 border-structural bg-page p-3 text-xs sm:text-sm font-semibold text-ink leading-relaxed">
+                  &ldquo;{currentStep.closingQuote}&rdquo;
+                </blockquote>
+              )}
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2">
               {(currentStep.honestyChecklist ?? []).map((item) => (
                 <div
                   key={item.label}
@@ -839,7 +899,7 @@ export function StoryTourOperator() {
             <div className="flex items-center justify-between border-b border-line pb-2">
               <div className="flex items-center gap-1.5">
                 <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-accent-ink bg-accent px-1.5 py-0.5 rounded">
-                  ACT {currentBeat.beatIndex}/5
+                  ACT {currentBeat.beatIndex}/{STORY_BEATS.length}
                 </span>
                 <span className="font-mono text-[10px] text-muted">
                   SCENE {storyStep + 1}/{currentBeat.steps.length}

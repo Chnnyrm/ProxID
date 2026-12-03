@@ -364,7 +364,7 @@ export function OnboardingOverlay() {
                     </span>
                   </div>
                   <p className="text-xs text-muted leading-relaxed">
-                    Comprehensive 23-beat live demo navigating the real app, following Amaka, Tunde &amp; proxidAI from leaking tap to on-chain settlement.
+                    Two-act Concordium demo (`0:45` Setup + `2:15` Concordium) operating the app with live identity, CIS-8004, x402, and Article 12 proof artefacts.
                   </p>
                 </div>
                 <div className="flex items-center justify-between text-xs font-semibold text-accent-ink pt-2 border-t border-line">

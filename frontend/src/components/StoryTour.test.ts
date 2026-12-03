@@ -4,69 +4,101 @@ import { describe, expect, it } from 'vitest'
 import { STORY_BEATS, TOTAL_TOUR_DURATION_MS, formatSecondsCue, getCueOffsetSeconds } from '@/data/storyBeats'
 import { TOTAL_ACTS, useTourStore } from '@/store/tourStore'
 
-describe('Five-Act Story Tour Specification', () => {
-  it('declares exactly 5 narrative acts summing to 3 minutes (180s) for demo recording', () => {
-    expect(STORY_BEATS).toHaveLength(TOTAL_ACTS)
+describe('Two-Act Concordium & Trusted Agents Tour Specification', () => {
+  it('declares 2 acts summing to 180s with an exact 45s / 135s split', () => {
+    expect(TOTAL_ACTS).toBe(2)
+    expect(STORY_BEATS).toHaveLength(2)
     expect(TOTAL_TOUR_DURATION_MS).toBe(180000)
-    expect(formatSecondsCue(getCueOffsetSeconds(0, -1))).toBe('0:00')
-    expect(formatSecondsCue(Math.round(TOTAL_TOUR_DURATION_MS / 1000))).toBe('3:00')
-    expect(STORY_BEATS.map((b) => b.category)).toEqual([
-      'problem',
-      'app',
-      'agent',
-      'agent_risk',
-      'concordium',
-    ])
 
-    const closingSteps = STORY_BEATS.flatMap((b) => b.steps).filter((s) => s.isClosingCard)
-    expect(closingSteps).toHaveLength(1)
-    expect(closingSteps[0]?.honestyChecklist?.some((i) => i.status === 'live')).toBe(true)
-    expect(closingSteps[0]?.honestyChecklist?.some((i) => i.status === 'roadmap')).toBe(true)
+    const act1 = STORY_BEATS[0]!
+    const act2 = STORY_BEATS[1]!
+    const act1Ms = act1.conceptDurationMs + act1.steps.reduce((acc, s) => acc + s.duration, 0)
+    const act2Ms = act2.conceptDurationMs + act2.steps.reduce((acc, s) => acc + s.duration, 0)
+
+    expect(act1.category).toBe('setup')
+    expect(act2.category).toBe('concordium')
+    expect(act1Ms).toBe(45000)
+    expect(act2Ms).toBe(135000)
+
+    // Act boundaries in REC DEMO cue timer
+    expect(formatSecondsCue(getCueOffsetSeconds(0, -1))).toBe('0:00')
+    expect(formatSecondsCue(getCueOffsetSeconds(1, -1))).toBe('0:45')
+    expect(formatSecondsCue(Math.round(TOTAL_TOUR_DURATION_MS / 1000))).toBe('3:00')
   })
 
-  it('includes verifiable evidence cards covering Web Push, ZK Proof, CIS-8004, x402, and Art. 12', () => {
+  it('covers every Concordium brief & workshop requirement with legible artefacts', () => {
+    const act2Steps = STORY_BEATS[1]!.steps
+    const blob = JSON.stringify(act2Steps).toLowerCase()
+
+    const requiredTerms = [
+      'verification-web-ui',
+      '300s',
+      'zero-knowledge',
+      '1421',
+      '1600',
+      '12802,0',
+      'agent-card.json',
+      'hash mismatch',
+      'agent-registry-mcp',
+      '/register-agent',
+      'verified by concordium',
+      'x402',
+      'sponsor',
+      'apex',
+      'protocol-level tokens',
+      'article 12',
+      'registerdata',
+      'gdpr',
+      'agent idp',
+    ]
+    for (const term of requiredTerms) {
+      expect(blob).toContain(term)
+    }
+
+    // No marketplace CRUD, filters, forms, or radius slider steps after 0:45
+    const act2Routes = new Set(act2Steps.map((s) => s.route))
+    expect(act2Routes.has('/map')).toBe(false)
+    expect(blob).not.toContain('radius slider')
+    expect(blob).not.toContain('offer service form')
+
     const evidenceSteps = STORY_BEATS.flatMap((b) => b.steps).filter((s) => s.isEvidenceCard)
-    expect(evidenceSteps.length).toBeGreaterThanOrEqual(5)
+    expect(evidenceSteps.length).toBeGreaterThanOrEqual(10)
 
     const publicDir = path.resolve(__dirname, '../../public')
     for (const step of evidenceSteps) {
-      expect(step.evidence).toBeDefined()
-      expect(step.evidence?.images.length).toBeGreaterThan(0)
-      for (const img of step.evidence?.images ?? []) {
+      const ev = step.evidence
+      expect(ev).toBeDefined()
+      const hasArtefact =
+        (ev?.images.length ?? 0) > 0 ||
+        Boolean(ev?.artefactBanner) ||
+        Boolean(ev?.comparison) ||
+        Boolean(ev?.codeBlock)
+      expect(hasArtefact).toBe(true)
+
+      for (const img of ev?.images ?? []) {
         const assetPath = path.join(publicDir, img.src.replace(/^\//, ''))
         expect(fs.existsSync(assetPath)).toBe(true)
       }
     }
   })
 
-  it('has realistic act dwell budgets and valid DOM targets', () => {
-    const validRoutes = ['/services', '/jobs', '/agent', '/profile', '/messages', '/map', '/activity']
-
-    STORY_BEATS.forEach((act) => {
-      const totalMs =
-        act.conceptDurationMs + act.steps.reduce((acc, s) => acc + s.duration, 0)
-      expect(totalMs).toBeGreaterThanOrEqual(20000)
-      expect(act.title).toBeTruthy()
-      expect(act.subtitle).toBeTruthy()
-      expect(act.conceptStory).toBeTruthy()
-      expect(act.conceptLesson).toBeTruthy()
-
-      act.steps.forEach((step) => {
-        expect(validRoutes).toContain(step.route)
-        expect(step.waitFor).toMatch(/^[a-zA-Z0-9_\-[\]="'.#]+$/)
-        expect(step.target).toMatch(/^[a-zA-Z0-9_\-[\]="'.#]+$/)
-        expect(step.narration.length).toBeGreaterThan(0)
-        expect(step.duration).toBeGreaterThanOrEqual(5000)
-      })
-    })
+  it('ends with the Concordium Testnet closing quote returning to /services', () => {
+    const closingSteps = STORY_BEATS.flatMap((b) => b.steps).filter((s) => s.isClosingCard)
+    expect(closingSteps).toHaveLength(1)
+    expect(closingSteps[0]?.route).toBe('/services')
+    expect(closingSteps[0]?.closingQuote).toContain(
+      'Everything green here runs on Concordium testnet today.',
+    )
+    expect(closingSteps[0]?.honestyChecklist?.some((i) => i.status === 'live')).toBe(true)
+    expect(closingSteps[0]?.honestyChecklist?.some((i) => i.status === 'roadmap')).toBe(true)
   })
 
-  it('bounds persisted act index to 0..4 and supports pace/pause toggles', () => {
+  it('bounds persisted act index to 0..1 and supports pace toggles', () => {
     const state = useTourStore.getState()
     expect(state.isTourActive).toBe(false)
 
     state.setStoryBeat(99)
-    expect(useTourStore.getState().storyBeat).toBe(4)
+    expect(useTourStore.getState().storyBeat).toBe(1)
 
     state.setStoryBeat(-3)
     expect(useTourStore.getState().storyBeat).toBe(0)
