@@ -795,7 +795,10 @@ export function Scene6ConcordiumSettlement({
 }: SceneProps) {
   const shouldReduce = useReducedMotion() ?? false
   const [typedHash, setTypedHash] = useState('')
-  const fullHash = 'TX: 4221332d...f027'
+  // A real sponsored settlement from this project, not the CAIP-2 network identifier.
+  // The previous value was part of ccd:4221332d...0f27, which is the chain id, and a
+  // judge looking it up on the explorer would have found nothing.
+  const fullHash = 'TX: d01bedd0...d5d09'
 
   useEffect(() => {
     if (shouldReduce) {
