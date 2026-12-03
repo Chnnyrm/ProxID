@@ -101,6 +101,7 @@ export function ServiceCard({
             />
             {service.provider_concordium_verified && (
               <span
+                data-tour="tour-verified-badge"
                 className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-surface border border-structural flex items-center justify-center p-0.5 shadow-xs"
                 title="Verified Human (Concordium ZK)"
               >

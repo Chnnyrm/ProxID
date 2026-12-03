@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { STORY_BEATS, TOTAL_TOUR_DURATION_MS, formatSecondsCue, getCueOffsetSeconds } from '@/data/storyBeats'
 import { TOTAL_ACTS, useTourStore } from '@/store/tourStore'
 
-describe('Two-Act Concordium & Trusted Agents Tour Specification', () => {
+describe('Two-Act Visual Concordium & Trusted Agents Tour Specification', () => {
   it('declares 2 acts summing to 180s with an exact 45s / 135s split', () => {
     expect(TOTAL_ACTS).toBe(2)
     expect(STORY_BEATS).toHaveLength(2)
@@ -20,10 +20,25 @@ describe('Two-Act Concordium & Trusted Agents Tour Specification', () => {
     expect(act1Ms).toBe(45000)
     expect(act2Ms).toBe(135000)
 
-    // Act boundaries in REC DEMO cue timer
     expect(formatSecondsCue(getCueOffsetSeconds(0, -1))).toBe('0:00')
     expect(formatSecondsCue(getCueOffsetSeconds(1, -1))).toBe('0:45')
     expect(formatSecondsCue(Math.round(TOTAL_TOUR_DURATION_MS / 1000))).toBe('3:00')
+  })
+
+  it('enforces concise visual-first copy (<= 16 words per beat) and no cognitive overload text walls', () => {
+    for (const act of STORY_BEATS) {
+      for (const step of act.steps) {
+        expect(step.stepTitle.length).toBeGreaterThan(0)
+        for (const line of step.narration) {
+          const words = line.trim().split(/\s+/).length
+          expect(words).toBeLessThanOrEqual(16)
+        }
+        if (step.evidence) {
+          const summaryWords = step.evidence.summary.trim().split(/\s+/).length
+          expect(summaryWords).toBeLessThanOrEqual(16)
+        }
+      }
+    }
   })
 
   it('covers every Concordium brief & workshop requirement with legible artefacts', () => {
@@ -31,21 +46,21 @@ describe('Two-Act Concordium & Trusted Agents Tour Specification', () => {
     const blob = JSON.stringify(act2Steps).toLowerCase()
 
     const requiredTerms = [
-      'verification-web-ui',
+      'verify & access',
       '300s',
       'zero-knowledge',
       '1421',
       '1600',
       '12802,0',
-      'agent-card.json',
+      'agent-card',
       'hash mismatch',
-      'agent-registry-mcp',
+      'mcp',
       '/register-agent',
-      'verified by concordium',
+      'concordium',
       'x402',
       'sponsor',
       'apex',
-      'protocol-level tokens',
+      'plt',
       'article 12',
       'registerdata',
       'gdpr',
@@ -55,7 +70,6 @@ describe('Two-Act Concordium & Trusted Agents Tour Specification', () => {
       expect(blob).toContain(term)
     }
 
-    // No marketplace CRUD, filters, forms, or radius slider steps after 0:45
     const act2Routes = new Set(act2Steps.map((s) => s.route))
     expect(act2Routes.has('/map')).toBe(false)
     expect(blob).not.toContain('radius slider')
@@ -68,12 +82,12 @@ describe('Two-Act Concordium & Trusted Agents Tour Specification', () => {
     for (const step of evidenceSteps) {
       const ev = step.evidence
       expect(ev).toBeDefined()
-      const hasArtefact =
+      const hasVisual =
         (ev?.images.length ?? 0) > 0 ||
+        Boolean(ev?.illustrationComponent) ||
         Boolean(ev?.artefactBanner) ||
-        Boolean(ev?.comparison) ||
-        Boolean(ev?.codeBlock)
-      expect(hasArtefact).toBe(true)
+        Boolean(ev?.comparison)
+      expect(hasVisual).toBe(true)
 
       for (const img of ev?.images ?? []) {
         const assetPath = path.join(publicDir, img.src.replace(/^\//, ''))

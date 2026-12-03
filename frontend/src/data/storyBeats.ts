@@ -1,28 +1,27 @@
 /**
- * storyBeats.ts - Two-Act Concordium & Trusted Agents Hackathon Demo (3:00 / 180s).
+ * storyBeats.ts - Two-Act 2D Animated Concordium & Trusted Agents Demo (3:00 / 180s).
  *
- * Time budget:
- * - Act 1 (Setup, 0:00 - 0:45 = 45,000 ms):
- *   - 0:00 - 0:10 (10s): The problem: a stranger at your door
- *   - 0:10 - 0:18 ( 8s): The app, minimal: /map real pins (4s) + /services badges (4s), no CRUD tour
- *   - 0:18 - 0:32 (14s): The agent (/agent): "my back hurts" tool/shortlist/chip (8s) + memory beat (6s)
- *   - 0:32 - 0:45 (13s): The agent problem: stops at consent (7s) + accountability hinge (6s)
- * - Act 2 (Concordium, 0:45 - 3:00 = 135,000 ms):
- *   - 0:45 - 0:50 ( 5s): Act 2 intro card
- *   - 0:50 - 1:22 (32s): 2.1 Identity (SDK/7-states/nonce/deep-link + live /profile + ZK proven vs hidden)
- *   - 1:22 - 2:00 (38s): 2.2 Agent identity (CIS-8004 #1421 & #1600, Agent Card, 5-point check, MCP, badge)
- *   - 2:00 - 2:30 (30s): 2.3 Payments (x402 402->payload->settle, Sponsored 3-account tx + Apex exchange, PLT honest disclosure)
- *   - 2.4 Accountability (20s): 2.4 EU AI Act Art. 12 RegisterData + GDPR Art. 17 + Agent IDP DevNet honest boundary
- *   - 2:50 - 3:00 (10s): 2.5 Closing statement + Testnet verification summary -> /services
+ * Strictly visual-first: every concern and every Concordium solution pairs a dedicated
+ * 2D animated character illustration or live UI spotlight with <= 15 words of copy,
+ * official Concordium branding/badges, full-width proof screenshots, and Explorer links.
  *
- * Total = 45,000 + 135,000 = 180,000 ms (3:00 exact).
- * Zero marketplace features after 0:45. Pure ASCII only.
+ * Time split:
+ * - Act 1 (Setup, 0:00 - 0:45 = 45,000 ms)
+ * - Act 2 (Concordium, 0:45 - 3:00 = 135,000 ms)
+ * Total = 180,000 ms (3:00 exact). Pure ASCII only.
  */
 
 import type { ComponentType } from 'react'
 import {
   Scene1AmakaNeedsPlumber,
   Scene6ConcordiumSettlement,
+  Scene7ZeroKnowledgeIdentity,
+  Scene8AgentConsentGuards,
+  Scene9AgentToTheRescue,
+  Scene10Cis8004AgentOwner,
+  Scene11ThreeRoleRelay,
+  Scene12AuditShredder,
+  Scene13HonestBoundary,
 } from '@/components/illustrations/StoryScenes'
 
 export interface TourStepAction {
@@ -56,25 +55,25 @@ export interface EvidenceBanner {
   showConcordiumBadge?: boolean
 }
 
-export interface EvidenceCodeBlock {
+export interface EvidenceLink {
   label: string
-  content: string
+  url: string
 }
 
 export interface EvidenceSpec {
   headline: string
   sectionLabel: string
-  badges: string[]
   summary: string
+  illustrationComponent?: ComponentType<{ className?: string }>
   images: EvidenceImage[]
-  facts: Array<{ label: string; value: string }>
   artefactBanner?: EvidenceBanner
   comparison?: EvidenceComparison
-  codeBlock?: EvidenceCodeBlock
+  externalLink?: EvidenceLink
 }
 
 export interface ScriptedStep {
   id: string
+  stepTitle: string
   route: string
   waitFor: string
   target: string
@@ -85,6 +84,9 @@ export interface ScriptedStep {
   duration: number
   cutoutShape?: 'rounded' | 'circle'
   noteOnSkip?: string
+  showConcordiumBadge?: boolean
+  illustrationComponent?: ComponentType<{ className?: string }>
+  externalLink?: EvidenceLink
   isEvidenceCard?: boolean
   evidence?: EvidenceSpec
   isClosingCard?: boolean
@@ -111,7 +113,7 @@ export interface StoryBeat {
 
 export const STORY_BEATS: StoryBeat[] = [
   // -------------------------------------------------------------------------
-  // ACT 1: SETUP (45s total: 0:00 - 0:45)
+  // ACT 1: SETUP (45,000 ms: 0:00 - 0:45)
   // -------------------------------------------------------------------------
   {
     id: 'act-1-setup',
@@ -120,123 +122,107 @@ export const STORY_BEATS: StoryBeat[] = [
     shortLabel: 'Setup (0:45)',
     category: 'setup',
     title: 'A STRANGER AT YOUR DOOR',
-    subtitle: 'Local trust, an AI agent that acts in one sentence, and the moment it tries to spend your money.',
-    conceptStory:
-      'Hiring someone locally means letting a stranger into your home and sending money upfront without real identity proof.',
-    conceptLesson:
-      'Before payments or AI enter the picture, neighborhood help has a trust problem.',
+    subtitle: 'Stranger risk -> app discovery -> AI takes over -> consent stops.',
+    conceptStory: 'Hiring locally means letting an unverified stranger into your home.',
+    conceptLesson: 'Watch the problem unfold -- then how Concordium solves it.',
     conceptDurationMs: 10000,
     illustrationComponent: Scene1AmakaNeedsPlumber,
     steps: [
       {
         id: 'act-1-step-1-map',
+        stepTitle: 'APP SOLVES MAP DISCOVERY',
         route: '/map',
         waitFor: '[data-tour="tour-map"]',
         target: '[data-tour="tour-map"]',
         scrollIntoView: true,
         duration: 4000,
-        narration: [
-          'The app exists at real coordinates around your YOU pin on /map.',
-        ],
+        narration: ['Our app maps real local pros right around your YOU pin.'],
       },
       {
         id: 'act-1-step-2-services',
+        stepTitle: 'BUT FILTERS SLOW EMERGENCIES',
         route: '/services',
         waitFor: '[data-tour="nav-services"]',
         target: '[data-tour="tour-verified-badge"]',
-        fallbackTarget: '[data-tour="nav-services"]',
+        fallbackTarget: '[data-tour="tour-service-card"]',
         scrollIntoView: true,
         duration: 4000,
-        narration: [
-          'Listed workers on /services already carry Verified Human badges.',
-        ],
+        showConcordiumBadge: true,
+        narration: ['Workers show verified badges, yet filters still add emergency friction.'],
       },
       {
         id: 'act-1-step-3-agent-shortlist',
+        stepTitle: 'THE AGENT DOES IT IN ONE SENTENCE',
         route: '/agent',
         waitFor: '[data-tour="nav-agent"]',
         target: '[data-tour="tour-agent-input"]',
         duration: 8000,
         isEvidenceCard: true,
-        narration: [
-          'On /agent, "my back hurts" triggers search_providers, builds a shortlist, and returns one-tap action chips.',
-        ],
+        narration: ['Say "my back hurts": proxidAI picks verified pros with one Hire tap.'],
         evidence: {
-          sectionLabel: 'ACT 1 // AGENT IN ONE SENTENCE',
-          headline: '"MY BACK HURTS" -> TOOL CALL, SHORTLIST & ACTION CHIP',
-          badges: ['Tools: search_providers', '0.17 km away', 'Hire Kosi Adeyemi ->'],
-          summary:
-            'Saying "my back hurts" routes straight to verified local physiotherapists and massage therapists without manual filters, returning an instant Hire chip.',
+          sectionLabel: 'ACT 1 // AI TAKES OVER',
+          headline: 'ONE SENTENCE: "MY BACK HURTS"',
+          summary: 'proxidAI skips menus, queries PostGIS, and returns a one-tap Hire chip.',
+          illustrationComponent: Scene9AgentToTheRescue,
           images: [
             {
               src: '/tour-evidence/04-agent-shortlist.png',
-              caption: '/agent executing search_providers and surfacing the Hire Kosi Adeyemi action chip',
-              alt: 'proxidAI chat responding to my back hurts with search_providers tool output and action chips',
+              caption: 'Live shortlist & search_providers action chip',
+              alt: 'proxidAI shortlist with Hire Kosi Adeyemi action chip',
             },
-          ],
-          facts: [
-            { label: 'Tool Executed', value: 'search_providers (PostGIS + Concordium verified)' },
-            { label: 'Action Chip', value: 'Hire Kosi Adeyemi // NGN 15,000 ->' },
           ],
         },
       },
       {
         id: 'act-1-step-4-agent-memory',
+        stepTitle: 'REMEMBERS ACROSS ROUTES',
         route: '/agent',
         waitFor: '[data-tour="tour-agent-input"]',
         target: '[data-tour="tour-agent-input"]',
         action: { type: 'fill', value: 'what did I just ask?' },
         scrollIntoView: true,
         duration: 6000,
-        narration: [
-          'Conversation memory persists in PostgreSQL across navigation and page reloads.',
-        ],
+        narration: ['Conversation memory persists -- yet trusting an AI raises urgent questions.'],
       },
       {
         id: 'act-1-step-5-consent-gate',
+        stepTitle: 'THE AGENT HALTS AT MONEY',
         route: '/agent',
         waitFor: '[data-tour="tour-agent-identity"]',
         target: '[data-tour="tour-consent"]',
         fallbackTarget: '[data-tour="tour-agent-identity"]',
         scrollIntoView: false,
         duration: 7000,
-        narration: [
-          'A payment initiates and stops here: human consent plus a 5,000 CCD/tx cap gate every transfer.',
-        ],
+        narration: ['When an agent spends money, transfers stop right at human consent.'],
       },
       {
         id: 'act-1-step-6-agent-hinge',
+        stepTitle: 'WHY TRUST AN AI WITH MONEY?',
         route: '/agent',
         waitFor: '[data-tour="nav-agent"]',
         target: '[data-tour="nav-agent"]',
         duration: 6000,
         isEvidenceCard: true,
-        narration: [
-          'An AI that can move your money cannot be trusted on our word alone.',
-        ],
+        narration: ['An AI that moves your money needs cryptographic proof, not promises.'],
         evidence: {
-          sectionLabel: 'ACT 1 // THE ACCOUNTABILITY HINGE',
-          headline: 'AN AI THAT CAN MOVE YOUR MONEY CANNOT BE TRUSTED ON OUR WORD ALONE',
-          badges: ['Spending Initiates -> Consent Halts', 'Next: 2m15s Concordium Proof'],
-          summary:
-            'Software buttons and prose guardrails only hold while you trust our server. Every actor, agent card, payment, and log in Act 2 is verified on Concordium Testnet.',
+          sectionLabel: 'ACT 1 // THE HINGE INTO CONCORDIUM',
+          headline: 'WHO OWNS IT? IS A HUMAN REAL?',
+          summary: 'An AI that moves money cannot be trusted on our word alone.',
+          illustrationComponent: Scene8AgentConsentGuards,
           images: [],
           artefactBanner: {
-            badgeLabel: 'THE HINGE INTO CONCORDIUM',
+            badgeLabel: 'NEXT: 2M 15S ON CONCORDIUM TESTNET',
             tone: 'warning',
-            statement:
-              '0:00 - 0:45 showed the problem and the agent. From 0:45 to 3:00: every Concordium identity, CIS-8004 registry entry, x402 transaction, and audit anchor with live artefacts.',
+            showConcordiumBadge: true,
+            statement: 'Who owns the agent, ZK human ID, sponsored x402, and audit logs.',
           },
-          facts: [
-            { label: 'Layers Verified Next', value: '2.1 Identity | 2.2 CIS-8004 Agents | 2.3 x402 | 2.4 Art. 12' },
-          ],
         },
       },
     ],
   },
 
   // -------------------------------------------------------------------------
-  // ACT 2: CONCORDIUM (135s total: 0:45 - 3:00)
+  // ACT 2: CONCORDIUM (135,000 ms: 0:45 - 3:00)
   // -------------------------------------------------------------------------
   {
     id: 'act-2-concordium',
@@ -244,418 +230,350 @@ export const STORY_BEATS: StoryBeat[] = [
     actLabel: 'ACT 2 OF 2',
     shortLabel: 'Concordium (2:15)',
     category: 'concordium',
-    title: 'CONCORDIUM ACCOUNTABILITY END-TO-END',
-    subtitle: 'Identity, CIS-8004 agent registry, sponsored x402 settlement, and EU AI Act Article 12 proofs.',
-    conceptStory:
-      'Concordium grounds humans with zero-knowledge proofs, registers both autonomous agents under CIS-8004, sponsors gasless x402 transfers, and anchors Article 12 audit hashes.',
-    conceptLesson:
-      'Every component required by the brief and workshops appears below with its real on-chain artefact -- or an honest one-sentence disclosure where DevNet-only or unused.',
+    title: 'CONCORDIUM PROVES EVERY LAYER',
+    subtitle: 'Identity -> Agent Registry -> Sponsored x402 -> Article 12 Trails.',
+    conceptStory: 'Every question from Act 1 maps directly to live Concordium proofs.',
+    conceptLesson: 'Real identities, real tokens, real hashes, zero mockups.',
     conceptDurationMs: 5000,
     illustrationComponent: Scene6ConcordiumSettlement,
     steps: [
       // 2.1 Identity (32s: 0:50 - 1:22)
       {
         id: 'act-2-1a-sdk-modal',
+        stepTitle: 'VERIFY & ACCESS SDK',
         route: '/profile',
         waitFor: '[data-tour="tour-verification-card"]',
         target: '[data-tour="tour-verification-card"]',
         duration: 12000,
         isEvidenceCard: true,
-        narration: [
-          'Concordium ID + Verify & Access SDK track 7 wallet states using domain-bound single-use 300s nonces and mobile deep links.',
-        ],
+        narration: ['Verify & Access tracks 7 wallet states, 300s bound nonces, and deep links.'],
         evidence: {
-          sectionLabel: '2.1 IDENTITY // VERIFY & ACCESS',
-          headline: 'CONCORDIUM ID SDK, 7 STATES, NONCE & MOBILE DEEP LINK',
-          badges: [
-            '@concordium/verification-web-ui 0.2.1',
-            '300s Single-Use Nonce',
-            'Android + iOS Deep Link',
-          ],
-          summary:
-            'On /profile, Verify & Access requests a domain-bound challenge (CONCORDIUM_BOUND_DOMAIN, TTL 300s, single-use replay guard), drives QR or wallet deep links, and tracks 7 live SDK states.',
+          sectionLabel: '2.1 IDENTITY // CONCORDIUM ID SDK',
+          headline: '7 SDK STATES, 300S NONCE & DEEP LINKS',
+          summary: 'Domain-bound QR and mobile wallet verification lives right on /profile.',
+          illustrationComponent: Scene7ZeroKnowledgeIdentity,
           images: [
             {
               src: '/tour-evidence/06-verification.png',
-              caption: '/profile Concordium Zero-Knowledge Verification card in VERIFIED state',
-              alt: 'Profile page showing verified Concordium ID ZK proof state',
+              caption: '/profile ZK Verification panel in VERIFIED state',
+              alt: 'Profile page Concordium ZK verification card',
             },
-          ],
-          facts: [
-            { label: '7 SDK States', value: 'idle -> creating -> awaiting_wallet -> verifying -> verified / expired / error' },
-            { label: 'Domain Binding', value: 'CONCORDIUM_BOUND_DOMAIN = proxid-psi.vercel.app (TTL 300s)' },
           ],
         },
       },
       {
         id: 'act-2-1b-profile-live',
+        stepTitle: 'LIVE ZK IDENTITY ON /PROFILE',
         route: '/profile',
         waitFor: '[data-tour="tour-verification-card"]',
         target: '[data-tour="tour-verification-card"]',
         scrollIntoView: true,
         duration: 12000,
-        narration: [
-          'Live on /profile: users prove unique humanity and age >= 18 without exposing a name, birth date, or street address.',
-        ],
+        showConcordiumBadge: true,
+        narration: ['Right here on /profile, people prove 18+ humanity in seconds.'],
       },
       {
         id: 'act-2-1c-zk-proofs',
+        stepTitle: 'PROVEN WITHOUT REVEALING PII',
         route: '/profile',
         waitFor: '[data-tour="tour-verification-card"]',
         target: '[data-tour="tour-verification-card"]',
         duration: 8000,
         isEvidenceCard: true,
-        narration: [
-          'Zero-knowledge proof statement: unique human + 18+ proven mathematically, zero raw PII revealed or stored.',
-        ],
+        narration: ['Zero-knowledge proves unique 18+ personhood without exposing name, birthday, or address.'],
         evidence: {
           sectionLabel: '2.1 IDENTITY // ZERO-KNOWLEDGE PROOFS',
-          headline: 'PROVEN IN ZERO KNOWLEDGE VS NEVER REVEALED',
-          badges: ['ZK Humanity Proof', 'Age >= 18 Attestation', '0 Bytes PII Stored'],
-          summary:
-            'Concordium ID verifies the ZK statement cryptographically inside the wallet. ProxID receives only the proof verdict and verifier reference.',
+          headline: 'PROVEN IN ZK VS NEVER REVEALED',
+          summary: 'Proves unique human and age 18+ while keeping 0 bytes of personal data.',
+          illustrationComponent: Scene7ZeroKnowledgeIdentity,
           images: [],
           comparison: {
-            leftTitle: 'PROVEN CRYPTOGRAPHICALLY',
-            leftItems: [
-              'Unique real human personhood',
-              'Age >= 18 threshold met',
-              'Bound domain + single-use 300s challenge',
-            ],
-            rightTitle: 'NEVER REVEALED OR STORED',
-            rightItems: [
-              'Legal name or government ID number',
-              'Date of birth',
-              'Home street address',
-            ],
+            leftTitle: 'PROVEN BY ZK STATEMENT',
+            leftItems: ['Unique human personhood', 'Age >= 18 verified'],
+            rightTitle: 'NEVER REVEALED (0 BYTES)',
+            rightItems: ['Name, birth date & address', 'Government ID documents'],
           },
-          facts: [
-            { label: 'Database Columns Saved', value: 'concordium_verified + verifier_reference (zero PII)' },
-          ],
         },
       },
 
       // 2.2 Agent Identity (38s: 1:22 - 2:00)
       {
         id: 'act-2-2a-registry',
+        stepTitle: 'WHO OWNS THE AGENTS? CIS-8004',
         route: '/agent',
         waitFor: '[data-tour="nav-agent"]',
         target: '[data-tour="nav-agent"]',
         duration: 10000,
         isEvidenceCard: true,
-        narration: [
-          'Official Concordium Agent Registry (12802,0): both proxidAI (#1421) and Apex Facility Services Agent (#1600) registered under 3LGn...tLgXW.',
-        ],
+        narration: ['Concordium Registry (12802,0) owns both proxidAI #1421 and Apex #1600 on-chain.'],
         evidence: {
           sectionLabel: '2.2 AGENT IDENTITY // CIS-8004 REGISTRY',
-          headline: 'CIS-8004 REGISTRY: TOKENS #1421 (PROXIDAI) & #1600 (APEX)',
-          badges: ['Contract 12802,0', 'proxidAI #1421 (dup #1422)', 'Apex #1600'],
-          summary:
-            'Official testnet-agent-registry.concordium.com/dashboard showing both ProxID agents deployed under owner 3LGnFKnaQpMCsTUd3LhefNJ1Fain5d4A31i3ZTzuRhzE9tLgXW out of 1,647 Testnet agents.',
+          headline: 'TOKENS #1421 & #1600 ON 12802,0',
+          summary: 'Concordium official registry shows owner 3LGn...tLgXW for both proxidAI and Apex.',
+          illustrationComponent: Scene10Cis8004AgentOwner,
           images: [
             {
               src: '/tour-evidence/16-registry-dashboard.png',
-              caption: 'Official Concordium Agent Registry Dashboard: #1600, #1421, #1422 under 3LGn...tLgXW',
-              alt: 'Concordium official CIS-8004 dashboard listing tokens 1600, 1421, and 1422',
+              caption: 'Official Testnet Agent Registry Dashboard (#1600, #1421, #1422)',
+              alt: 'Concordium Agent Registry dashboard showing owner 3LGn',
             },
           ],
-          facts: [
-            { label: 'Apex #1600 Mint TX', value: '2385d5b4cc6774b40614d3bee779892c0237b8c78a3219074609921c91c683a0' },
-          ],
+          externalLink: {
+            label: 'Open CIS-8004 Dashboard ->',
+            url: 'https://agent-registry.concordium.com/dashboard?network=testnet',
+          },
         },
       },
       {
         id: 'act-2-2b-agent-card',
+        stepTitle: 'AGENT CARD & REGISTRY DETAIL',
         route: '/agent',
         waitFor: '[data-tour="nav-agent"]',
         target: '[data-tour="nav-agent"]',
         duration: 9000,
         isEvidenceCard: true,
-        narration: [
-          'Agent Card JSON endpoints advertise verified skills, CIS-8004 contract metadata, and Concordium badge verification.',
-        ],
+        narration: ['Each token binds its public JSON Agent Card, skills, and owner wallet.'],
         evidence: {
-          sectionLabel: '2.2 AGENT IDENTITY // AGENT CARD & REGISTRY PAGE',
-          headline: 'AGENT CARD URL, SCHEMA & REGISTRY DETAIL PAGE (#1600)',
-          badges: ['/agent-card.json', '/apex-agent-card.json', 'cis-2:JyP9V6UVx4QK8BWmozu8q'],
-          summary:
-            'Each token points to a public JSON card with owner account, MCP tool URL, skills (match-providers, run-job-room, pay-per-action), and concordium-badge/v1 extension.',
+          sectionLabel: '2.2 AGENT IDENTITY // AGENT CARD JSON',
+          headline: 'AGENT #1600 METADATA HASH & CARD URL',
+          summary: 'Links /apex-agent-card.json and /agent-card.json directly inside the registry record.',
           images: [
             {
               src: '/tour-evidence/17-registry-apex.png',
-              caption: 'Official Registry page for Token #1600 displaying stored metadata_hash and card URL',
-              alt: 'Concordium official agent registry page for token 1600 Apex Facility Services Agent',
+              caption: 'Registry Detail #1600 with on-chain hash & card URL',
+              alt: 'Concordium Agent Registry detail page for token 1600',
             },
           ],
-          codeBlock: {
-            label: 'SERVED AGENT CARDS (VERCEL)',
-            content:
-              'https://proxid-psi.vercel.app/agent-card.json\nhttps://proxid-psi.vercel.app/apex-agent-card.json\nextensions: concordium-badge/v1 -> cis8004: 12802.0',
+          externalLink: {
+            label: 'View apex-agent-card.json ->',
+            url: 'https://proxid-psi.vercel.app/apex-agent-card.json',
           },
-          facts: [],
         },
       },
       {
         id: 'act-2-2c-five-point',
+        stepTitle: 'LIVE 5-POINT TAMPER CHECK',
         route: '/agent',
         waitFor: '[data-tour="nav-agent"]',
         target: '[data-tour="nav-agent"]',
         duration: 10000,
         isEvidenceCard: true,
-        narration: [
-          'Live 5-point verification checks registry address, Active status, card URL, byte SHA-256 vs on-chain hash, and owner -- and reports real hash drift honestly.',
-        ],
+        narration: ['Live 5-point check inspects registry, status, URL, SHA-256 bytes, and flags drift.'],
         evidence: {
-          sectionLabel: '2.2 AGENT IDENTITY // LIVE 5-POINT CHECK',
-          headline: 'FIVE-POINT LIVE CHECK: REGISTRY, STATUS, URL, HASH DRIFT & OWNER',
-          badges: ['1. Registry 12802,0', '2. Active', '3. Card URL', '4. SHA-256 Mismatch Shown', '5. Owner'],
-          summary:
-            'AgentCardVerification queries CIS-8004 live and compares the SHA-256 of currently served Vercel card bytes against the on-chain metadata_hash -- flagging legacy hash mismatch (4/5 passed) openly.',
+          sectionLabel: '2.2 AGENT IDENTITY // 5-POINT VERIFICATION',
+          headline: 'REAL 4/5 CHECK SHOWING HASH DRIFT',
+          summary: 'Compares served card SHA-256 against chain bytes and flags real mismatches honestly.',
           images: [
             {
               src: '/tour-evidence/05-agent-identity.png',
-              caption: 'Live /agent 5-point verifier showing 4/5 passed and HASH MISMATCH DETECTED side-by-side',
-              alt: 'Agent page showing both agents and 5-point verification with hash mismatch banner',
+              caption: 'Live /agent verifier showing HASH MISMATCH DETECTED side-by-side',
+              alt: '5-point CIS-8004 verification card showing 4 of 5 passed and hash mismatch',
             },
-          ],
-          facts: [
-            { label: 'Token #1600 SHA-256 Check', value: 'On-chain 9e59571c... vs Vercel 89ed2200... (HASH MISMATCH DETECTED)' },
           ],
         },
       },
       {
         id: 'act-2-2d-mcp-badge',
+        stepTitle: 'MCP MINT + VERIFIED BADGE',
         route: '/agent',
         waitFor: '[data-tour="nav-agent"]',
         target: '[data-tour="nav-agent"]',
         duration: 9000,
         isEvidenceCard: true,
-        narration: [
-          'Hosted Agent Registry MCP builds unsigned transactions via build_register; Node POST /register-agent signs and submits; Verified by Concordium marks verified actors app-wide.',
-        ],
+        narration: ['Agent Registry MCP builds unsigned txs, /register-agent signs, badge shows live.'],
         evidence: {
-          sectionLabel: '2.2 AGENT IDENTITY // MCP + VERIFIED BADGE',
-          headline: 'AGENT REGISTRY MCP + /REGISTER-AGENT + VERIFIED BY CONCORDIUM',
-          badges: ['agent-registry-mcp.concordium.com/mcp', 'POST /register-agent', 'Token #1421'],
-          summary:
-            'MCP build_register constructs the unsigned transaction (it cannot sign); Node /register-agent computes exact card bytes SHA-256 and submits via buildBasicAccountSigner + sendAccountTransaction.',
+          sectionLabel: '2.2 AGENT IDENTITY // MCP & BADGE',
+          headline: 'MCP + /REGISTER-AGENT + CONCORDIUM BADGE',
+          summary: 'Hosted MCP builds the transaction; Node POST /register-agent signs for #1421 & #1600.',
           images: [
             {
               src: '/tour-evidence/19-registry-1421.png',
-              caption: 'Official Registry detail page for consumer agent proxidAI Token #1421',
-              alt: 'Concordium Agent Registry detail page for token 1421 proxidAI',
+              caption: 'Token #1421 proxidAI official CIS-8004 detail page',
+              alt: 'Concordium Agent Registry detail page for token 1421',
             },
           ],
           artefactBanner: {
-            badgeLabel: 'VERIFIED BY CONCORDIUM BADGE',
+            badgeLabel: 'BADGE SHOWN ACROSS PROFILE, SERVICES & JOBS',
             tone: 'live',
             showConcordiumBadge: true,
-            statement:
-              'Appears on /profile ZK card, /services & /map provider badges, /agent identity strip, and /jobs/:id/room client & provider panels.',
+            statement: 'Agent Registry MCP (build_register) + Node /register-agent mint.',
           },
-          facts: [],
         },
       },
 
       // 2.3 Payments (30s: 2:00 - 2:30)
       {
         id: 'act-2-3a-x402-flow',
+        stepTitle: 'X402 PAYMENT PROTOCOL',
         route: '/jobs',
         waitFor: '[data-tour="nav-jobs"]',
         target: '[data-tour="nav-jobs"]',
         duration: 10000,
         isEvidenceCard: true,
-        narration: [
-          'x402 flow: Job Room receives HTTP 402 requirements, captures canonical SHA-256 human consent, signs the payload, and settles on Testnet.',
-        ],
+        narration: ['HTTP 402 request meets human consent signature, settling natively over @x402/concordium.'],
         evidence: {
-          sectionLabel: '2.3 PAYMENTS // X402 PROTOCOL',
-          headline: 'HTTP 402 RESPONSE -> SIGNED PAYLOAD -> ON-CHAIN SETTLEMENT',
-          badges: ['@x402/concordium 2.32.0', 'Canonical SHA-256 Consent', 'Job Room Verify & Pay'],
-          summary:
-            'POST /api/v1/payments/x402/settle parses HTTP 402 terms, binds canonical human consent hash, and delegates signing & settlement to the Node x402 service.',
+          sectionLabel: '2.3 PAYMENTS // HTTP 402 SETTLEMENT',
+          headline: '402 QUOTE -> CONSENT -> TESTNET SETTLEMENT',
+          summary: 'Job Room Verify & Pay captures consent hash and settles TX cf44be15...730b9ff.',
+          illustrationComponent: Scene6ConcordiumSettlement,
           images: [
             {
               src: '/tour-evidence/07-payment.png',
-              caption: 'Job Room Verify & Pay settled receipt (tx cf44be15...730b9ff) & CCDScan explorer link',
-              alt: 'Job Room payment panel showing settled transaction hash and receipt details',
+              caption: 'Job Room Verify & Pay settled receipt & explorer link',
+              alt: 'Job Room payment panel with settled transaction hash',
             },
           ],
-          codeBlock: {
-            label: 'X402 SETTLEMENT TRACE',
-            content:
-              '1. HTTP 402 { scheme: "exact", network: "concordium:testnet", asset: "CCD" }\n2. Client approves consent hash -> Facilitator POST /settle -> TX cf44be15...730b9ff',
+          externalLink: {
+            label: 'View Settlement TX on CCDExplorer ->',
+            url: 'https://ccdexplorer.io/testnet/transaction/cf44be15d99adc9d8427a2962ec208b4a548e90c432942bbc78e82544730b9ff',
           },
-          facts: [],
         },
       },
       {
         id: 'act-2-3b-sponsored-exchange',
+        stepTitle: 'SPONSORED 3-ROLE TX & APEX',
         route: '/jobs',
         waitFor: '[data-tour="nav-jobs"]',
         target: '[data-tour="nav-jobs"]',
         duration: 11000,
         isEvidenceCard: true,
-        narration: [
-          'On CCDExplorer, one sponsored transaction proves all three accounts: Sponsor 19688 pays gas, Payer 19901 sends 1 CCD, Provider receives. Apex <-> proxidAI exchange settles through the same x402 Job Room flow.',
-        ],
+        narration: ['Sponsor 3LGn pays gas, 4EuB sends, 4nk2 receives -- Apex settles identically.'],
         evidence: {
-          sectionLabel: '2.3 PAYMENTS // SPONSORED TX & AGENT EXCHANGE',
-          headline: '3 DISTINCT ACCOUNTS ON CCDEXPLORER + APEX <-> PROXIDAI EXCHANGE',
-          badges: ['Sponsor 3LGn... Pays Gas', 'Payer 4EuB... Sends', 'Provider 4nk2... Receives'],
-          summary:
-            'CCDExplorer confirms Sender 19901 (4EuB...3bj98) transfer funded by Sponsor 19688 (3LGn...tLgXW). Apex B2B diagnostic offer & proxidAI work order settle via this same Job Room flow.',
+          sectionLabel: '2.3 PAYMENTS // 3 ACCOUNTS + APEX EXCHANGE',
+          headline: 'SPONSORED 3-ROLE SETTLEMENT ON CCDEXPLORER',
+          summary: 'Sponsor 19688 covers gas for Payer 19901 -> Provider; Apex exchange uses this flow.',
+          illustrationComponent: Scene11ThreeRoleRelay,
           images: [
             {
               src: '/tour-evidence/09-explorer.png',
-              caption: 'CCDExplorer Sponsored Account Transaction d01bedd0... (Sender 19901, Sponsor 19688)',
-              alt: 'CCDExplorer transaction page showing Sponsored Account Transaction with distinct sender and sponsor',
+              caption: 'CCDExplorer Sponsored Transfer (TX d01bedd0..., 3-Role TX 82e63669...)',
+              alt: 'CCDExplorer sponsored account transaction page',
             },
           ],
-          facts: [
-            { label: '3-Role Settlement TX', value: '82e636699870a911cf73826123c78d9664f017a40b0d5a3bce0c65e8f726fa12' },
-            { label: 'Apex <-> proxidAI Exchange', value: 'Creates 1.00 CCD offer + work order -> settles via x402 Job Room (cf44be15...)' },
-          ],
+          externalLink: {
+            label: 'Inspect Sponsored TX on CCDExplorer ->',
+            url: 'https://ccdexplorer.io/testnet/transaction/d01bedd0f347f4d07b5a3954db122786e4019b372cf76494fb68bb394abd5d09',
+          },
         },
       },
       {
         id: 'act-2-3c-plt-honest',
+        stepTitle: 'PROTOCOL-LEVEL TOKENS SCOPE',
         route: '/agent',
         waitFor: '[data-tour="nav-agent"]',
         target: '[data-tour="nav-agent"]',
         duration: 9000,
         isEvidenceCard: true,
-        narration: [
-          'Protocol-Level Tokens were not used on Testnet; instead we implemented the workshop workaround with spend caps and deny-by-default allowlists.',
-        ],
+        narration: ['PLTs were not used; we implemented workshop spend caps and allowlists instead.'],
         evidence: {
           sectionLabel: '2.3 PAYMENTS // PROTOCOL-LEVEL TOKENS',
-          headline: 'PROTOCOL-LEVEL TOKENS (PLT): NOT USED -- WORKSHOP WORKAROUND',
-          badges: ['PLT Not Used on Testnet', '5,000 CCD/tx Cap', 'Deny-by-Default Allowlist'],
-          summary:
-            'ProxID settles in native Testnet CCD via @x402/concordium rather than Protocol-Level Tokens (USDR/PLT), using the workshop spend-isolation controls instead.',
+          headline: 'PLT NOT USED -- WORKSHOP WORKAROUND',
+          summary: 'Uses native Testnet CCD plus the workshop spend caps and allowlists instead.',
+          illustrationComponent: Scene13HonestBoundary,
           images: [],
           artefactBanner: {
-            badgeLabel: 'COMPONENT NOT USED ON TESTNET',
+            badgeLabel: 'PLT: NOT USED ON TESTNET',
             tone: 'not_used',
-            statement:
-              'Protocol-Level Tokens (PLT) were not used because Testnet payments run in native CCD with client/server spend caps and allowlists replacing DevNet protocol account locks.',
+            statement: 'Replaced by 5,000 CCD/tx cap, 20,000 daily cap, and deny-by-default allowlist.',
           },
-          comparison: {
-            leftTitle: 'NOT USED',
-            leftItems: ['Custom PLT / USDR token contracts'],
-            rightTitle: 'WORKSHOP WORKAROUND BUILT',
-            rightItems: [
-              'Dedicated low-balance payer account (4EuB...)',
-              '5,000 CCD per-tx & 20,000 CCD daily caps',
-              'AGENT_RECIPIENT_ALLOWLIST + self-pay block',
-            ],
-          },
-          facts: [],
         },
       },
 
       // 2.4 Accountability (20s: 2:30 - 2:50)
       {
         id: 'act-2-4a-article12-gdpr',
+        stepTitle: 'ARTICLE 12 + GDPR ERASURE',
         route: '/activity',
         waitFor: '[data-tour="tour-activity-header"]',
         target: '[data-tour="tour-activity-header"]',
         duration: 11000,
         isEvidenceCard: true,
-        narration: [
-          'EU AI Act Article 12 & GDPR Article 17: records strip PII, add random salt, and anchor hashes via RegisterData; deleting the off-chain row makes the hash unrecoverable.',
-        ],
+        narration: ['Salted hashes anchor via registerData; deleting the off-chain row makes hashes unrecoverable.'],
         evidence: {
-          sectionLabel: '2.4 ACCOUNTABILITY // ART. 12 + GDPR ART. 17',
-          headline: 'EU AI ACT ARTICLE 12 REGISTERDATA & GDPR ARTICLE 17 ERASURE',
-          badges: ['Random Salted SHA-256', 'FORBIDDEN_FIELDS Scrubbed', 'Batch TX: 50 Anchored Rows'],
-          summary:
-            'Consequential actions write off-chain with a random nonce while anchoring 32-byte hashes via RegisterData (60 anchored rows verified live). Deleting the off-chain record makes the hash unrecoverable.',
+          sectionLabel: '2.4 ACCOUNTABILITY // ART. 12 & GDPR ART. 17',
+          headline: 'SALTED REGISTERDATA + GDPR ERASURE',
+          summary: 'Batch a122fabc... anchors 50 rows; deleting Postgres rows makes hashes unrecoverable.',
+          illustrationComponent: Scene12AuditShredder,
           images: [
             {
               src: '/tour-evidence/08-activity.png',
-              caption: '/activity Audit Trail showing Article 12 + GDPR architecture and anchored records',
-              alt: 'Activity page displaying Article 12 audit log and RegisterData anchor state',
+              caption: '/activity immutable salted audit log & RegisterData anchor',
+              alt: 'Activity page displaying Article 12 audit trail',
             },
           ],
-          facts: [
-            { label: 'Batch RegisterData TX (50 rows)', value: 'a122fabcd007af64b270c8edc66acb87a2a47ac218e788a33a4cab7331e2e6bf' },
-          ],
+          externalLink: {
+            label: 'Inspect Batch a122fabc... on CCDExplorer ->',
+            url: 'https://ccdexplorer.io/testnet/transaction/a122fabcd007af64b270c8edc66acb87a2a47ac218e788a33a4cab7331e2e6bf',
+          },
         },
       },
       {
         id: 'act-2-4b-agent-idp',
+        stepTitle: 'AGENT IDP HONEST BOUNDARY',
         route: '/activity',
         waitFor: '[data-tour="tour-activity-header"]',
         target: '[data-tour="tour-activity-header"]',
         duration: 9000,
         isEvidenceCard: true,
-        narration: [
-          'Concordium Agent IDP is DevNet-only and was not available on Testnet.',
-        ],
+        narration: ['Delegated Agent IDP is DevNet-only and was not available on Testnet.'],
         evidence: {
           sectionLabel: '2.4 ACCOUNTABILITY // AGENT IDP',
-          headline: 'AGENT IDP: DEVNET-ONLY & NOT AVAILABLE ON TESTNET',
-          badges: ['Delegated Identity Boundary', 'Honest Scope Disclosure'],
-          summary:
-            'Delegated agent identity credentials live on DevNet rather than public Testnet.',
+          headline: 'AGENT IDP: DEVNET-ONLY',
+          summary: 'Delegated Agent IDP lives on DevNet and was unavailable on Testnet.',
+          illustrationComponent: Scene13HonestBoundary,
           images: [],
           artefactBanner: {
-            badgeLabel: 'DEVNET ONLY // NOT AVAILABLE ON TESTNET',
+            badgeLabel: 'AGENT IDP: DEVNET ONLY (NOT ON TESTNET)',
             tone: 'not_used',
-            statement:
-              'Concordium Agent IDP (delegated agent identity) is DevNet-only and was not available on Testnet, so agents run with explicit CIS-8004 ownership and server spend caps.',
+            statement: 'Guarded cleanly in config until Concordium Agent IDP ships on Testnet.',
           },
-          facts: [
-            { label: 'Config Boundary', value: 'CONCORDIUM_AGENT_IDP_URL guarded until Testnet support' },
-          ],
         },
       },
 
-      // 2.5 Closing (10s: 2:50 - 3:00) -> exits to /services
+      // 2.5 Closing (10s: 2:50 - 3:00) -> lands on /services
       {
         id: 'act-2-5-closing',
+        stepTitle: 'CONCORDIUM TESTNET PROOF',
         route: '/services',
         waitFor: '[data-tour="nav-services"]',
         target: '[data-tour="nav-services"]',
         duration: 10000,
         isClosingCard: true,
         narration: [
-          'Everything green here runs on Concordium testnet today. These are the transactions. This is the registry. This is the identity. Nothing here is a mockup.',
+          'Everything green here runs on Concordium testnet today. Nothing here is a mockup.',
         ],
         closingQuote:
           'Everything green here runs on Concordium testnet today. These are the transactions. This is the registry. This is the identity. Nothing here is a mockup.',
         honestyChecklist: [
           {
             status: 'live',
-            label: 'Identity: ZK Humanity & 18+',
-            detail: '@concordium/verification-web-ui + 300s bound nonce + 0 bytes PII.',
+            label: 'Identity: ZK 18+ Proof',
+            detail: 'Verify & Access 7 states, 300s nonce, 0 PII.',
           },
           {
             status: 'live',
-            label: 'CIS-8004: proxidAI #1421 & Apex #1600',
-            detail: 'Contract 12802,0 + 5-point live SHA-256 check + MCP POST /register-agent.',
+            label: 'CIS-8004: #1421 & #1600',
+            detail: 'Contract 12802,0 + 5-point live SHA-256 check.',
           },
           {
             status: 'live',
-            label: 'Payments: Sponsored 3-Role x402',
-            detail: 'Sponsor 3LGn..., Payer 4EuB..., Provider 4nk2... (82e63669..., d01bedd0...).',
+            label: 'Payments: Sponsored x402',
+            detail: '3 accounts (d01bedd0..., 82e63669..., cf44be15...).',
           },
           {
             status: 'live',
-            label: 'Accountability: Art. 12 & GDPR Art. 17',
-            detail: 'Salted RegisterData batch a122fabc... + unrecoverable hash upon row deletion.',
+            label: 'Art. 12: RegisterData',
+            detail: 'Batch a122fabc... + GDPR row erasure.',
           },
           {
             status: 'roadmap',
-            label: 'Not Used on Testnet: PLT',
-            detail: 'Native CCD + spend caps & deny-by-default allowlist implemented instead.',
+            label: 'PLT: Not Used',
+            detail: 'Native CCD + spend caps & allowlist instead.',
           },
           {
             status: 'roadmap',
-            label: 'DevNet Only: Agent IDP',
-            detail: 'Unavailable on Testnet; explicit CIS-8004 ownership used until live.',
+            label: 'Agent IDP: DevNet Only',
+            detail: 'Unavailable on public Testnet today.',
           },
         ],
       },
