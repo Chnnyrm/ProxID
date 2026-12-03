@@ -185,9 +185,7 @@ export function StoryTourOperator() {
       setTargetRect(rect)
       const isMobile = window.innerWidth < 640
       const calc = calculateCardPlacement(rect, window.innerWidth, window.innerHeight, isMobile)
-      const safeTop = Math.max(12, Math.min(calc.cardTop, Math.max(12, window.innerHeight - 255)))
-      const safeLeft = Math.max(12, Math.min(calc.cardLeft, Math.max(12, window.innerWidth - calc.cardWidth - 12)))
-      setPlacement({ ...calc, cardTop: safeTop, cardLeft: safeLeft })
+      setPlacement(calc)
       setTargetKey(`${currentStep?.id}-${Math.round(rect.top)}-${Math.round(rect.left)}`)
     },
     [currentStep],

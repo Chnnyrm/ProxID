@@ -25,7 +25,7 @@ export function calculateCardPlacement(
   const cardWidth = isMobile
     ? Math.min(viewportWidth - 24, 340)
     : Math.min(380, viewportWidth - 32)
-  const estimatedCardHeight = 220
+  const estimatedCardHeight = 265
   const margin = 20
   const screenPad = 12
 
