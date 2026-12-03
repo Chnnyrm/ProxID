@@ -13,13 +13,22 @@ import L from 'leaflet'
 
 export interface PinData {
   id: string
-  kind: 'provider' | 'job'
+  kind: 'provider' | 'job' | 'me'
   title: string
   price?: number | null
   avatarUrl?: string | null
   verified?: boolean
   dimmed?: boolean
 }
+
+/** Cartoon user silhouette SVG for current user's own profile pin without avatar */
+const SELF_PIN_ICON = `
+<svg viewBox="0 0 32 32" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="32" height="32" rx="16" fill="#FAF4ED"/>
+  <circle cx="16" cy="12" r="4.5" fill="#474329"/>
+  <path d="M8.5 25.5C9.5 20.8 12.4 18.5 16 18.5C19.6 18.5 22.5 20.8 23.5 25.5" stroke="#474329" stroke-width="2.2" stroke-linecap="round" fill="#FC75B4" fill-opacity="0.35"/>
+</svg>
+`.trim()
 
 /** Cartoon face SVG for providers without a custom photo */
 const CARTOON_PROVIDER_FACE = `
@@ -48,18 +57,22 @@ const CARTOON_JOB_ICON = `
 
 export function createPinIcon(point: PinData, active: boolean): L.DivIcon {
   const isJob = point.kind === 'job'
+  const isMe = point.kind === 'me'
   const isVerified = Boolean(point.verified)
 
-  // Service pins: Ink (#474329). Job pins: Accent (#FC75B4).
+  // Service pins: Ink (#474329). Job pins: Accent (#FC75B4). User pin: Ink ring + Accent outline.
   const pinColor = isJob ? '#FC75B4' : '#474329'
-  const borderColor = active ? '#FC75B4' : pinColor
+  const borderColor = isMe ? '#FC75B4' : active ? '#FC75B4' : pinColor
+  const opacity = point.dimmed && !isMe && !active ? 0.58 : 1
 
   // Inner avatar
   const innerContent = point.avatarUrl
     ? `<img src="${point.avatarUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:9999px;" alt="" />`
-    : isJob
-      ? CARTOON_JOB_ICON
-      : CARTOON_PROVIDER_FACE
+    : isMe
+      ? SELF_PIN_ICON
+      : isJob
+        ? CARTOON_JOB_ICON
+        : CARTOON_PROVIDER_FACE
 
   // Official Concordium badge using /brands/concordium.svg
   const concordiumBadge = isVerified
@@ -88,8 +101,12 @@ export function createPinIcon(point: PinData, active: boolean): L.DivIcon {
     ? `<div style="position:absolute;inset:-4px;border-radius:9999px;background:${pinColor};opacity:0.35;animation:ping 2s cubic-bezier(0,0,0.2,1) infinite;"></div>`
     : ''
 
+  const meBadge = isMe
+    ? `<div style="position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);background:#474329;color:#FAF4ED;font-family:monospace;font-size:8px;font-weight:800;line-height:1;padding:2px 4px;border-radius:4px;border:1px solid #FAF4ED;z-index:3;">YOU</div>`
+    : ''
+
   const html = `
-    <div class="proxid-pin-wrapper ${active ? 'z-50' : ''}" style="position:relative;width:36px;height:46px;transform-origin:50% 100%;">
+    <div class="proxid-pin-wrapper ${active ? 'z-50' : ''}" style="position:relative;width:36px;height:46px;transform-origin:50% 100%;opacity:${opacity};">
       ${halo}
       <!-- Round Head -->
       <div style="
@@ -100,7 +117,7 @@ export function createPinIcon(point: PinData, active: boolean): L.DivIcon {
         height:36px;
         border-radius:9999px;
         background:${pinColor};
-        border:2px solid ${borderColor};
+        border:${isMe ? '2.5px' : '2px'} solid ${borderColor};
         display:flex;
         align-items:center;
         justify-content:center;
@@ -123,6 +140,7 @@ export function createPinIcon(point: PinData, active: boolean): L.DivIcon {
 
       <!-- Verified Corner Badge -->
       ${concordiumBadge}
+      ${meBadge}
 
       <!-- Marker Tail -->
       <div style="

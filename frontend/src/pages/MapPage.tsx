@@ -18,7 +18,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import { NeighborhoodMap, type MapPoint } from '@/components/map/NeighborhoodMap'
 import { useMapAllJobs } from '@/hooks/useJobs'
-import { useMapAllProviders } from '@/hooks/useProviders'
+import { useMapAllListings, useMapAllProviders } from '@/hooks/useProviders'
 import { useLocationStore } from '@/store/locationStore'
 
 type FilterOption = 'all' | 'services' | 'jobs'
@@ -44,6 +44,7 @@ export function MapPage() {
   }, [radiusKm])
 
   const providersQuery = useMapAllProviders()
+  const listingsQuery = useMapAllListings()
   const jobsQuery = useMapAllJobs()
 
   const handleFilterChange = (filter: FilterOption) => {
@@ -81,31 +82,64 @@ export function MapPage() {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
   }
 
-  // Compile map points
+  // Compile map points strictly from items that have actual DB coordinates (never fake onto user pin)
   const points = useMemo<MapPoint[]>(() => {
     const list: MapPoint[] = []
 
     if (activeFilter === 'all' || activeFilter === 'services') {
+      const seenProviderCoords = new Set<string>()
+      const listings = listingsQuery.data ?? []
+
+      for (const l of listings) {
+        if (
+          typeof l.latitude !== 'number' ||
+          !Number.isFinite(l.latitude) ||
+          typeof l.longitude !== 'number' ||
+          !Number.isFinite(l.longitude)
+        ) {
+          continue
+        }
+        seenProviderCoords.add(l.provider_id)
+        const distKm =
+          l.distance_km !== null && l.distance_km !== undefined
+            ? l.distance_km
+            : calcDistance(l.latitude, l.longitude, coordinates.latitude, coordinates.longitude)
+        list.push({
+          id: `listing-${l.id}`,
+          kind: 'provider',
+          latitude: l.latitude,
+          longitude: l.longitude,
+          title: l.title,
+          subtitle: l.provider_display_name ?? l.category_name ?? 'Local Service',
+          price: l.price,
+          distanceKm: distKm,
+          verified: l.provider_concordium_verified,
+          avatarUrl: l.provider_avatar_url,
+          href: `/services/${l.id}`,
+          isInsideRadius: distKm <= dragRadius,
+        })
+      }
+
       const providers = providersQuery.data ?? []
       for (const p of providers) {
-        const lat =
-          typeof p.latitude === 'number' && !isNaN(p.latitude)
-            ? p.latitude
-            : coordinates.latitude
-        const lon =
-          typeof p.longitude === 'number' && !isNaN(p.longitude)
-            ? p.longitude
-            : coordinates.longitude
+        if (seenProviderCoords.has(p.id)) continue
+        if (
+          typeof p.latitude !== 'number' ||
+          !Number.isFinite(p.latitude) ||
+          typeof p.longitude !== 'number' ||
+          !Number.isFinite(p.longitude)
+        ) {
+          continue
+        }
         const distKm =
           p.distance_km !== null && p.distance_km !== undefined
             ? p.distance_km
-            : calcDistance(lat, lon, coordinates.latitude, coordinates.longitude)
-        const isInside = distKm <= dragRadius
+            : calcDistance(p.latitude, p.longitude, coordinates.latitude, coordinates.longitude)
         list.push({
           id: `provider-${p.id}`,
           kind: 'provider',
-          latitude: lat,
-          longitude: lon,
+          latitude: p.latitude,
+          longitude: p.longitude,
           title: p.display_name,
           subtitle: p.services[0]?.title ?? 'Attested Tradesperson',
           price: p.services[0]?.price ?? null,
@@ -113,7 +147,7 @@ export function MapPage() {
           verified: p.concordium_verified,
           avatarUrl: p.avatar_url,
           href: `/u/${p.username ?? p.id}`,
-          isInsideRadius: isInside,
+          isInsideRadius: distKm <= dragRadius,
         })
       }
     }
@@ -121,24 +155,23 @@ export function MapPage() {
     if (activeFilter === 'all' || activeFilter === 'jobs') {
       const jobs = jobsQuery.data ?? []
       for (const j of jobs) {
-        const lat =
-          typeof j.latitude === 'number' && !isNaN(j.latitude)
-            ? j.latitude
-            : coordinates.latitude
-        const lon =
-          typeof j.longitude === 'number' && !isNaN(j.longitude)
-            ? j.longitude
-            : coordinates.longitude
+        if (
+          typeof j.latitude !== 'number' ||
+          !Number.isFinite(j.latitude) ||
+          typeof j.longitude !== 'number' ||
+          !Number.isFinite(j.longitude)
+        ) {
+          continue
+        }
         const distKm =
           j.distance_km !== null && j.distance_km !== undefined
             ? j.distance_km
-            : calcDistance(lat, lon, coordinates.latitude, coordinates.longitude)
-        const isInside = distKm <= dragRadius
+            : calcDistance(j.latitude, j.longitude, coordinates.latitude, coordinates.longitude)
         list.push({
           id: `job-${j.id}`,
           kind: 'job',
-          latitude: lat,
-          longitude: lon,
+          latitude: j.latitude,
+          longitude: j.longitude,
           title: j.title,
           subtitle: j.category_name ?? 'Community Task',
           price: j.price,
@@ -146,7 +179,7 @@ export function MapPage() {
           verified: false,
           avatarUrl: null,
           href: `/jobs/${j.id}`,
-          isInsideRadius: isInside,
+          isInsideRadius: distKm <= dragRadius,
         })
       }
     }
@@ -154,6 +187,7 @@ export function MapPage() {
     return list
   }, [
     activeFilter,
+    listingsQuery.data,
     providersQuery.data,
     jobsQuery.data,
     coordinates.latitude,
@@ -164,7 +198,7 @@ export function MapPage() {
   const thumbPercent = Math.min(Math.max(((dragRadius - 0.5) / (20 - 0.5)) * 100, 0), 100)
   const formattedRadius = dragRadius < 1 ? `${Math.round(dragRadius * 1000)}m` : `${dragRadius}km`
 
-  const isLoading = providersQuery.isLoading || jobsQuery.isLoading
+  const isLoading = providersQuery.isLoading || listingsQuery.isLoading || jobsQuery.isLoading
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-4">
@@ -288,9 +322,13 @@ export function MapPage() {
       </div>
 
       {/* Main Map Canvas */}
-      {points.length > 0 && points.every((p) => !p.isInsideRadius) ? (
+      {!isLoading && points.length === 0 ? (
         <div className="rounded-xl border border-line bg-surface p-3 text-xs font-mono text-ink shadow-xs">
-          No listings within {formattedRadius}. Zoom out to explore all {points.length} platform listings.
+          Showing only your profile pin -- no services or jobs with coordinates posted yet.
+        </div>
+      ) : !isLoading && points.length > 0 && points.every((p) => !p.isInsideRadius) ? (
+        <div className="rounded-xl border border-line bg-surface p-3 text-xs font-mono text-ink shadow-xs">
+          No listings within {formattedRadius} of your profile pin. Zoom out on the map to see {points.length} at their actual locations.
         </div>
       ) : null}
       <div
