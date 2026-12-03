@@ -720,7 +720,7 @@ export function StoryTourOperator() {
                 title={`Current pace: ${pace}. Tap to toggle.`}
               >
                 <Gauge size={12} />
-                <span>{pace === 'slow' ? '1.5x Slow' : '1.0x Normal'}</span>
+                  <span className="whitespace-nowrap">{pace === 'slow' ? '1.5x' : '1.0x'}</span>
               </button>
 
               <button
