@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://proxid-psi.vercel.app"><img src="https://img.shields.io/badge/live-proxid--psi.vercel.app-FC75B4?style=for-the-badge" alt="Live"></a>
-  <a href="https://youtu.be/UrRqYjkcP60"><img src="https://img.shields.io/badge/demo-3%20minute%20video-1C1B12?style=for-the-badge&logo=youtube" alt="Demo video"></a>
+  <a href="https://youtu.be/WTbjQAf8WUU"><img src="https://img.shields.io/badge/demo-3%20minute%20video-1C1B12?style=for-the-badge&logo=youtube" alt="Demo video"></a>
   <img src="https://img.shields.io/badge/concordium-testnet-474329?style=for-the-badge" alt="Concordium testnet">
   <img src="https://img.shields.io/badge/CIS--8004-12802%2C0-2DD4A3?style=for-the-badge" alt="CIS-8004">
 </p>
