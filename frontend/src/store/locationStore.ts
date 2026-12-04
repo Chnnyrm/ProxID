@@ -181,7 +181,10 @@ export const useLocationStore = create<LocationState>((set) => ({
         if (prev && moved > 50 && now - lastSyncedAt > 60_000) {
           lastSyncedAt = now
           const authState = useAuthStore.getState()
-          if (authState.status === 'signed-in') {
+          // The demo account's position is part of the fixture, not the visitor's. Writing the
+          // device location over it moves every seeded provider out of range.
+          const isDemo = authState.user?.is_demo === true
+          if (authState.status === 'signed-in' && !isDemo) {
             void authState
               .updateProfile({ latitude: next.latitude, longitude: next.longitude })
               .catch(() => {})

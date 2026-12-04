@@ -20,6 +20,7 @@ import { NeighborhoodMap, type MapPoint } from '@/components/map/NeighborhoodMap
 import { useMapAllJobs } from '@/hooks/useJobs'
 import { useMapAllListings, useMapAllProviders } from '@/hooks/useProviders'
 import { useLocationStore } from '@/store/locationStore'
+import { useAuthStore } from '@/store/authStore'
 
 type FilterOption = 'all' | 'services' | 'jobs'
 
@@ -31,6 +32,7 @@ export function MapPage() {
 
   const coordinates = useLocationStore((state) => state.coordinates)
   const radiusKm = useLocationStore((state) => state.radiusKm)
+  const isDemoAccount = useAuthStore((state) => state.user?.is_demo === true)
   const setRadiusKm = useLocationStore((state) => state.setRadiusKm)
   const source = useLocationStore((state) => state.source)
   const requestDeviceLocation = useLocationStore((state) => state.requestDeviceLocation)
@@ -320,6 +322,13 @@ export function MapPage() {
           <span>{source === 'device' ? 'Nearby Active' : 'Nearby'}</span>
         </button>
       </div>
+
+      {isDemoAccount && (
+        <div className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[11px] text-ink-muted shadow-xs">
+          Demo account: the pin is fixed at Yaba, Lagos so the seeded services and jobs stay in
+          range. Your own location is not used here.
+        </div>
+      )}
 
       {/* Main Map Canvas */}
       {!isLoading && points.length === 0 ? (
