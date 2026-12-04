@@ -7,10 +7,10 @@ Local work from someone whose humanity is proven, coordinated by an accountable 
 - **Judge demo sign-in:** Open **Sign in** and select **Continue as demo** (`@ada`, Yaba, Lagos, onboarded)
 - **Consumer agent card:** [https://proxid-psi.vercel.app/agent-card.json](https://proxid-psi.vercel.app/agent-card.json)
 - **Business provider agent card:** [https://proxid-psi.vercel.app/apex-agent-card.json](https://proxid-psi.vercel.app/apex-agent-card.json)
-- **Story tour recording:** [Animated preview](docs/screenshots/story-tour.gif) | [Full WebM recording](docs/screenshots/story-tour.webm)
-- **Walkthrough video:** https://youtu.be/-fHMXCZhukM
+- **Story tour recording:** [Animated preview](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/story-tour.gif) | [Full WebM recording](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/story-tour.webm)
+- **Walkthrough video:** https://youtu.be/UrRqYjkcP60
 
-![ProxID landing page above the fold](docs/screenshots/01-landing.png)
+![ProxID landing page above the fold](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/01-landing.png)
 
 ---
 
@@ -44,6 +44,29 @@ Informal local services suffer from two structural trust failures: clients canno
 
 ## It Works, Here Is the Proof
 
+### One check failed, and it is fixed now
+
+The five-point verification compares the SHA-256 of the agent card served at its URL against the
+hash the registry stored at mint time. For two weeks that check failed on both tokens, because
+registration had anchored a digest of different bytes than the deployed URL returns.
+
+Reproducing the registry's serialisation by hand got nowhere across twelve attempts. The answer
+was to stop guessing: `GET https://agent-registry-mcp.concordium.com/v1/build-set-agent-uri/{badge}`
+builds a sign-ready payload and documents the token encoding (`[0x08][8 little-endian bytes]`).
+`POST /set-agent-uri` on the facilitator fetches the card, hashes the bytes it actually receives,
+asks the MCP for the payload, and submits it as the owning account.
+
+Both tokens were corrected on 4 December and now pass all five checks:
+
+| Token | Stored before | Stored now | Transaction |
+|---|---|---|---|
+| `1421` | `abe25d51...` | `3a8e94cc...` | `a8c0930ae53c2a8d0ce6168dfc8f854786342bcbfe486beb877cfe5c3f3590f7` |
+| `1600` | `9e59571c...` | `89ed2200...` | `16787db169c8dd5e88a0710ecb3cbb1006a277e7ae9fb46a9206f474956f978d` |
+
+Verify it yourself: `GET /api/v1/agent/verify-card?agent_key=proxidai` returns
+`"5/5 on-chain verification checks passed"`, and the same with `agent_key=apex`. The verifier
+still detects a bad hash if you pass `tamper=true`, so the check is not decorative.
+
 ### On-Chain Concordium Testnet Evidence
 
 All transactions and CIS-8004 tokens below were queried and verified against `ccdexplorer.io` and `agent-registry-mcp.concordium.com` from the live deployment:
@@ -74,52 +97,61 @@ Every image below was captured directly from [https://proxid-psi.vercel.app](htt
 
 | Proximity Map (`/map`) | Local Services (`/services`) |
 | --- | --- |
-| ![Lagos proximity map with 15km radius](docs/screenshots/02-map.png) | ![Ranked local services within radius](docs/screenshots/03-services.png) |
+| ![Lagos proximity map with 15km radius](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/02-map.png) | ![Ranked local services within radius](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/03-services.png) |
 
 | `proxidAI` Tool Call & Chips (`/agent`) | CIS-8004 Dual Agents & 5-Point Check |
 | --- | --- |
-| ![Agent shortlisting provider for back pain](docs/screenshots/04-agent-shortlist.png) | ![Both CIS-8004 agents and 5-point verification](docs/screenshots/05-agent-identity.png) |
+| ![Agent shortlisting provider for back pain](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/04-agent-shortlist.png) | ![Both CIS-8004 agents and 5-point verification](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/05-agent-identity.png) |
 
 | Concordium ZK Identity (`/profile`) | Unified Verify & Pay (`/jobs/:id/room`) |
 | --- | --- |
-| ![Concordium zero-knowledge verification state](docs/screenshots/06-verification.png) | ![Job room Verify and Pay receipt and hash](docs/screenshots/07-payment.png) |
+| ![Concordium zero-knowledge verification state](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/06-verification.png) | ![Job room Verify and Pay receipt and hash](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/07-payment.png) |
 
 | Article 12 Audit Log (`/activity`) | Explorer Settlement Proof (`ccdexplorer.io`) |
 | --- | --- |
-| ![Audit trail with salted record hashes and pending anchor state](docs/screenshots/08-activity.png) | ![Sponsored account transaction success on CCDExplorer](docs/screenshots/09-explorer.png) |
+| ![Audit trail with salted record hashes and pending anchor state](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/08-activity.png) | ![Sponsored account transaction success on CCDExplorer](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/09-explorer.png) |
 
 | Mobile Map (`390x844`) | Mobile Agent (`390x844`) | Interactive Story Tour (5 Acts) |
 | --- | --- | --- |
-| ![Mobile map viewport](docs/screenshots/10-mobile-map.png) | ![Mobile agent shortlist viewport](docs/screenshots/11-mobile-agent.png) | ![Story Tour mid-scene spotlight](docs/screenshots/12-tour.png) |
+| ![Mobile map viewport](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/10-mobile-map.png) | ![Mobile agent shortlist viewport](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/11-mobile-agent.png) | ![Story Tour mid-scene spotlight](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/12-tour.png) |
 
 ---
 
-## Rich-Media Web Push & Service Worker Execution
+## Rich-Media Web Push
 
-Unlike web apps that force users to open a browser tab for every button press, ProxID classifies push actions in `frontend/public/sw.js` into background **`EXECUTE`** actions and **`OPEN`** navigation actions:
-
-- **Why `IndexedDB` instead of `localStorage`:** Web Storage (`localStorage`/`sessionStorage`) is synchronous and prohibited inside `ServiceWorkerGlobalScope`. On sign-in, the frontend persists the bearer token to `IndexedDB` (`proxid_auth` store) so `sw.js` can authenticate background requests even when all tabs are closed.
-- **`EXECUTE` actions (`apply`, `approve`, `decline`, `dismiss`, `remind`):** The worker runs `fetch()` with `event.waitUntil()` directly against FastAPI (`/api/v1/jobs/{id}/apply`, `/api/v1/payments/x402/settle`, `/api/v1/notifications/{id}/read`), closes the alert, and posts a confirmation notification (or failure alert with a **Retry** action) without opening any window.
-- **Inline reply -> `proxidAI` round trip:** Typing directly into the notification's inline reply field (`event.reply`) posts to `/api/v1/agent/run` in the background and delivers a second follow-up notification carrying a **View** button.
-- **Rich media:** Payloads include badge icons (`/badge-96x96.png`), PWA icons (`/pwa-192x192.png`), and the hero banner image (`/banners/proxid-notification-banner.png`).
-
-| Rich-Media Job Match Alert (Inline Reply & Actions) | Follow-Up Agent Recommendation Notification |
-| --- | --- |
-| ![Rich-media Web Push notification with banner image, Apply/Dismiss buttons, and inline reply](docs/screenshots/13-notification.png) | ![Follow-up notification returned by proxidAI after inline reply](docs/screenshots/14-notification-followup.png) |
+Notifications carry their own actions, so a shortlist can be approved or an offer declined from
+the lockscreen without opening the app. The service worker reads the bearer token from IndexedDB
+rather than localStorage, which the worker cannot reach, and performs the request itself. Full
+implementation in `frontend/public/sw.js`.
 
 ---
 
-## Five-Act Narrative Story Tour (`?demo=1` Recording Mode)
+## Guided Story Tour (`?demo=1` Recording Mode)
 
-Inside `/profile` -> **Tours & Walkthroughs**, or automatically by opening `/services?demo=1` with zero clicks required, users and judges can run the **Five-Act Narrative Story Tour**:
+The tour is the demo. Opening `/services?demo=1` while signed in starts it with no clicks, keeps
+it hands-free, and exits cleanly to `/services` at the end, so a three-minute screen recording
+needs no editing.
 
-1. **Act 1 - The Problem (`~25s`):** `/map` zoomed out across scattered pins -- trusting a stranger with your home and money.
-2. **Act 2 - The App + Honest Turn (`~40s`):** `/services` ranked list, radius filter, photos, and Verified Human badges -- plus the honest turn: forms and filter sliders are still friction in an emergency.
-3. **Act 3 - The Agent (`~60s`):** `/agent` translating `"my back hurts"` without quizzing the user, `"find me a plumber"` with tool chips, `"what did I just ask?"` persisted conversation memory, and agent-created listings appearing live on `/services`.
-4. **Act 4 - The Problem With the Agent (`~40s`):** Why trust an agent that can book and spend? Stops at explicit human consent, `5,000 CCD` per-payment / `20,000 CCD` daily caps, and deny-by-default recipient allowlists.
-5. **Act 5 - Concordium + Closing Honesty Card (`~70s`):** `/profile` ZK personhood & `18+` proof, `/agent` CIS-8004 tokens `#1421` and `#1600` with 5-point live verification, x402 three-account settlement in the Job Room, `/activity` Article 12 anchored hash, and a Closing Honesty Card separating live Testnet capabilities from Mainnet roadmap before returning to `/services`.
+It runs 180 seconds in two acts. The split is deliberate: forty-five seconds establishes the
+problem and the agent, then two minutes fifteen is spent entirely on Concordium. No marketplace
+feature appears after 0:45, because the hackathon is judging agent accountability rather than
+listing filters.
 
-Recording mode (`?demo=1`) suppresses popups (`LocationPromptModal`, `OnboardingOverlay`, `PwaInstallPrompt`), works on empty fresh accounts via fallback spotlight targets, stays legible at `1440px` and `390px`, and provides a Pause/Play toggle plus skippable Act tabs.
+| Time | Act | What it establishes |
+|---|---|---|
+| 0:00 - 0:45 | Setup | A stranger at your door, the map, the agent acting on "my back hurts", and the moment it asks before spending |
+| 0:45 - 1:22 | Identity | Verify & Access SDK, the ZK proof of a real adult, and what is never revealed |
+| 1:22 - 2:00 | Agent identity | CIS-8004 tokens `1421` and `1600`, both cards, the live five-point check, and the MCP registration path |
+| 2:00 - 2:30 | Payments | x402, the three sponsored accounts, and an honest card on Protocol-Level Tokens |
+| 2:30 - 2:50 | Accountability | Article 12 anchoring, erasure, and the Agent IDP boundary |
+| 2:50 - 3:00 | Closing | What runs on testnet today |
+
+Thirteen scenes alternate between animated illustration and the live app. Narration is capped at
+sixteen words per card, asserted in `StoryTour.test.ts`, and `TOTAL_TOUR_DURATION_MS` is asserted
+at `180000` with a `45000` and `135000` act split.
+
+Recording mode suppresses `LocationPromptModal`, `OnboardingOverlay` and `PwaInstallPrompt`, and
+falls back to a reachable target on a fresh account so the tour never stalls on an empty list.
 
 ---
 
@@ -145,6 +177,32 @@ Every primary marketplace entity supports full Create, Read, Update, and Delete/
 | **On-Chain Explorer Verification** | Independent transaction & event inspection | `https://ccdexplorer.io/testnet/transaction/<hash>` |
 
 ---
+
+## Path to Production
+
+What is Testnet-bound, and what replaces it.
+
+**Protocol-Level account locks.** Today the agent spends from an isolated low-balance account
+(`4EuB...`) with a consent hash and per-payment and daily caps enforced server-side. Concordium's
+protocol-level locks move that guarantee into the account itself, so a cap cannot be bypassed by
+our own code. The consent-hash interface is already the shape a lock expects; the swap is in
+`payment_service.py` and `x402/src/server.mjs`, not in the product surface.
+
+**Payment asset.** Settlements use CCD because Testnet PLT stablecoin availability and allowlists
+were a moving target during the build. Production should settle in a MiCA-regulated stablecoin
+issued as a PLT, so a plumber in Yaba is paid in something that does not move against the naira
+overnight. The x402 facilitator already takes the asset as configuration.
+
+**Delegated agent identity.** `CONCORDIUM_AGENT_IDP_URL` is DevNet-only, so it is disclosed as a
+gap rather than faked. Once it reaches Testnet the payer account stops being a shared sponsor and
+becomes a per-user delegated credential.
+
+**Key custody.** The sponsor and payer keys currently live in environment variables. Production
+moves them to a managed signer so no key material is readable by the application process.
+
+**Business identities.** Both agent tokens are owned by one verified testnet account. Production
+registers the company agent under a business identity provider so the B2B and B2C split reflects
+two real entities rather than one owner with two role labels.
 
 ## Limitations
 
@@ -256,6 +314,15 @@ ProxID/
 |-- docker-compose.yml               # Local multi-container setup
 +-- vercel.json                      # Vercel SPA + Python backend rewrite config
 ```
+
+---
+
+## Registry payloads
+
+`docs/agent/` holds the CIS-8004 payloads this project submitted, with the transaction each
+produced. `fix-metadata-hash-1421.json` and `-1600.json` document the setAgentURI correction
+described above, including the token encoding the registry expects. They are evidence rather than
+scratch files, and every hash in them resolves on testnet.
 
 ---
 
