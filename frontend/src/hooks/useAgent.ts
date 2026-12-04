@@ -125,3 +125,19 @@ export function useRegisterMyAgent() {
     },
   })
 }
+
+/**
+ * Live five-point verification for one agent card.
+ *
+ * Kept in a hook rather than called from the page so the judge page obeys the same import
+ * direction as the rest of the app.
+ */
+export function useAgentCardVerification(agentKey: 'proxidai' | 'apex') {
+  return useQuery({
+    queryKey: ['agent', 'verify-card', agentKey],
+    queryFn: () =>
+      agentService.verifyCard<{ checks?: { name: string; passed: boolean; detail?: string }[] }>(
+        agentKey
+      ),
+  })
+}

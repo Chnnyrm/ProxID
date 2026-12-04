@@ -30,6 +30,7 @@ import { MapPage } from '@/pages/MapPage'
 import { MessagesPage } from '@/pages/MessagesPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { PublicProfilePage } from '@/pages/PublicProfilePage'
+import { JudgesPage } from '@/pages/JudgesPage'
 import { ServiceDetailPage } from '@/pages/ServiceDetailPage'
 import { ServicesPage } from '@/pages/ServicesPage'
 import { RegisterPage } from '@/pages/RegisterPage'
@@ -94,6 +95,7 @@ export function App() {
             <Route path="/services" element={<ServicesPage />} />
             <Route path="/services/:serviceId" element={<ServiceDetailPage />} />
             <Route path="/u/:username" element={<PublicProfilePage />} />
+              <Route path="/judges" element={<JudgesPage />} />
             <Route path="/providers" element={<Navigate to="/services" replace />} />
             <Route path="/agent" element={<AgentPage />} />
             <Route path="/messages" element={<MessagesPage />} />
