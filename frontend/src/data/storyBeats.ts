@@ -358,16 +358,16 @@ export const STORY_BEATS: StoryBeat[] = [
         target: '[data-tour="nav-agent"]',
         duration: 10000,
         isEvidenceCard: true,
-        narration: ['Live 5-point check inspects registry, status, URL, SHA-256 bytes, and flags drift.'],
+        narration: ['All five checks run live against the registry.'],
         evidence: {
           sectionLabel: '2.2 AGENT IDENTITY // 5-POINT VERIFICATION',
-          headline: 'REAL 4/5 CHECK SHOWING HASH DRIFT',
-          summary: 'Compares served card SHA-256 against chain bytes and flags real mismatches honestly.',
+          headline: '5/5 PASSING, LIVE FROM THE REGISTRY',
+          summary: 'Registry address, status, card URL, hash match and owner, checked against chain.',
           images: [
             {
               src: '/tour-evidence/05-agent-identity.png',
-              caption: 'Live /agent verifier showing HASH MISMATCH DETECTED side-by-side',
-              alt: '5-point CIS-8004 verification card showing 4 of 5 passed and hash mismatch',
+              caption: 'Live verifier: 5/5 on-chain checks passed for token 1421',
+              alt: 'Five point CIS-8004 verification card showing five of five checks passed for token 1421',
             },
           ],
         },
@@ -472,7 +472,7 @@ export const STORY_BEATS: StoryBeat[] = [
           illustrationComponent: Scene13HonestBoundary,
           images: [],
           artefactBanner: {
-            badgeLabel: 'PLT: NOT USED ON TESTNET',
+            badgeLabel: 'PROTOCOL-LEVEL LOCKS: DEVNET ONLY',
             tone: 'not_used',
             statement: 'Replaced by 5,000 CCD/tx cap, 20,000 daily cap, and deny-by-default allowlist.',
           },
@@ -567,7 +567,7 @@ export const STORY_BEATS: StoryBeat[] = [
           },
           {
             status: 'roadmap',
-            label: 'PLT: Not Used',
+            label: 'Locks: Devnet Only',
             detail: 'Native CCD + spend caps & allowlist instead.',
           },
           {

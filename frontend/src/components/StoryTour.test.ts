@@ -53,7 +53,7 @@ describe('Two-Act Visual Concordium & Trusted Agents Tour Specification', () => 
       '1600',
       '12802,0',
       'agent-card',
-      'hash mismatch',
+      '5/5',
       'mcp',
       '/register-agent',
       'concordium',
