@@ -33,7 +33,7 @@
 |---|---|
 | **Live app** | [proxid-psi.vercel.app](https://proxid-psi.vercel.app) |
 | **Judge guide, one page** | [proxid-psi.vercel.app/judges](https://proxid-psi.vercel.app/judges) |
-| **Three minutes, narrated** | [youtu.be/UrRqYjkcP60](https://youtu.be/UrRqYjkcP60) |
+| **Three minutes, narrated** | [https://youtu.be/WTbjQAf8WUU](https://youtu.be/WTbjQAf8WUU) |
 | **Guided tour** | [proxid-psi.vercel.app/services?demo=1](https://proxid-psi.vercel.app/services?demo=1), hands-free, no clicks |
 | **Judge account** | Sign in, then **Continue as demo**. `@ada`, Yaba, Lagos, already onboarded |
 | **Consumer agent** | [token 1421 card](https://proxid-psi.vercel.app/agent-card.json) |
