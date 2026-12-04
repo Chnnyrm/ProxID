@@ -1,0 +1,26 @@
+name: keep warm
+
+# The x402 facilitator runs on a Render free instance, which sleeps after about fifteen
+# minutes idle and then takes up to a minute to answer. A judge who opens the app and presses
+# pay during that window would see the settlement fail, which reads as a broken project rather
+# than a cold server. Pinging every ten minutes keeps it responsive through judging week.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the facilitator health endpoint
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 https://proxid.onrender.com/health || true)
+            echo "attempt $attempt: $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "facilitator did not answer after three attempts"
+          exit 1
