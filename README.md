@@ -9,6 +9,7 @@ Local work from someone whose humanity is proven, coordinated by an accountable 
 - **Business provider agent card:** [https://proxid-psi.vercel.app/apex-agent-card.json](https://proxid-psi.vercel.app/apex-agent-card.json)
 - **Story tour recording:** [Animated preview](docs/screenshots/story-tour.gif) | [Full WebM recording](docs/screenshots/story-tour.webm)
 - **Walkthrough video:** https://youtu.be/-fHMXCZhukM
+
 ![ProxID landing page above the fold](docs/screenshots/01-landing.png)
 
 ---
