@@ -1,14 +1,65 @@
 # ProxID
 
-Local work from someone whose humanity is proven, coordinated by an accountable AI agent that never touches your personal wallet keys. It spends from an isolated low-balance account, gated by a consent hash and per-payment and daily caps, built to swap into Protocol-Level Locks when those ship.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/proxid-icon.svg" alt="ProxID" width="84">
+</p>
 
-- **Live deployment:** [https://proxid-psi.vercel.app](https://proxid-psi.vercel.app)
-- **Facilitator node service:** [https://proxid.onrender.com/health](https://proxid.onrender.com/health)
-- **Judge demo sign-in:** Open **Sign in** and select **Continue as demo** (`@ada`, Yaba, Lagos, onboarded)
-- **Consumer agent card:** [https://proxid-psi.vercel.app/agent-card.json](https://proxid-psi.vercel.app/agent-card.json)
-- **Business provider agent card:** [https://proxid-psi.vercel.app/apex-agent-card.json](https://proxid-psi.vercel.app/apex-agent-card.json)
-- **Story tour recording:** [Animated preview](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/story-tour.gif) | [Full WebM recording](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/story-tour.webm)
-- **Walkthrough video:** https://youtu.be/UrRqYjkcP60
+<p align="center">
+  <b>Local work from someone whose humanity is proven, coordinated by an accountable AI agent.</b><br>
+  Built on Concordium. The agent never touches your personal wallet keys; it spends from an isolated
+  low-balance account gated by a consent hash and per-payment limits.
+</p>
+
+<p align="center">
+  <a href="https://proxid-psi.vercel.app"><img src="https://img.shields.io/badge/live-proxid--psi.vercel.app-FC75B4?style=for-the-badge" alt="Live"></a>
+  <a href="https://youtu.be/UrRqYjkcP60"><img src="https://img.shields.io/badge/demo-3%20minute%20video-1C1B12?style=for-the-badge&logo=youtube" alt="Demo video"></a>
+  <img src="https://img.shields.io/badge/concordium-testnet-474329?style=for-the-badge" alt="Concordium testnet">
+  <img src="https://img.shields.io/badge/CIS--8004-12802%2C0-2DD4A3?style=for-the-badge" alt="CIS-8004">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/agents%20verified-5%2F5-2DD4A3?style=flat-square" alt="5/5">
+  <img src="https://img.shields.io/badge/pytest-133%20passed-2DD4A3?style=flat-square" alt="pytest">
+  <img src="https://img.shields.io/badge/vitest-61%20passed-2DD4A3?style=flat-square" alt="vitest">
+  <img src="https://img.shields.io/badge/routes-88-FC75B4?style=flat-square" alt="88 routes">
+  <img src="https://img.shields.io/badge/emoji-0-474329?style=flat-square" alt="no emoji">
+</p>
+
+---
+
+## Everything a judge needs
+
+| | |
+|---|---|
+| **Live app** | [proxid-psi.vercel.app](https://proxid-psi.vercel.app) |
+| **Three minutes, narrated** | [youtu.be/UrRqYjkcP60](https://youtu.be/UrRqYjkcP60) |
+| **Guided tour** | [proxid-psi.vercel.app/services?demo=1](https://proxid-psi.vercel.app/services?demo=1), hands-free, no clicks |
+| **Judge account** | Sign in, then **Continue as demo**. `@ada`, Yaba, Lagos, already onboarded |
+| **Consumer agent** | [token 1421 card](https://proxid-psi.vercel.app/agent-card.json) |
+| **Provider agent** | [token 1600 card](https://proxid-psi.vercel.app/apex-agent-card.json) |
+| **Registry** | [Concordium testnet, contract 12802,0](https://agent-registry.concordium.com/dashboard?network=testnet) |
+| **Facilitator** | [proxid.onrender.com/health](https://proxid.onrender.com/health) |
+| **Both agents pass** | [5/5 on-chain checks](https://proxid-psi.vercel.app/api/v1/agent/verify-card?agent_key=proxidai) |
+
+---
+
+## Contents
+
+- [Problem and Product](#problem-and-product)
+- [Hackathon Brief and Workshop Coverage](#hackathon-brief--concordium-workshop-coverage)
+- [It Works, Here Is the Proof](#it-works-here-is-the-proof)
+- [One check failed, and it is fixed now](#one-check-failed-and-it-is-fixed-now)
+- [Live Screenshots](#live-screenshots)
+- [Guided Story Tour](#guided-story-tour-demo1-recording-mode)
+- [Concordium, Specifically](#concordium-specifically)
+- [Path to Production](#path-to-production)
+- [Limitations](#limitations)
+- [Architecture](#architecture)
+- [How to Run It](#how-to-run-it)
+- [Repository Map](#repository-map)
+- [Team and Licence](#team--licence)
+
+---
 
 ![ProxID landing page above the fold](https://raw.githubusercontent.com/Ksschkw/ProxID/main/docs/screenshots/01-landing.png)
 
@@ -21,7 +72,9 @@ Informal local services suffer from two structural trust failures: clients canno
 **ProxID** resolves both without forcing web3 UX on everyday users:
 
 1. **Zero-knowledge human verification (`Verify & Access`):** Service providers and clients prove verified human identity using the Concordium ID mobile wallet. Concordium proofs are unlinkable, so this establishes that a real adult stands behind an account; it does not claim one person cannot hold several accounts via `@concordium/verification-web-ui`. Only a single-use, domain-bound cryptographic challenge and verifier reference are kept; no passport scans, national IDs, or raw biometric documents are ever collected or stored.
-2. **Accountable Dual-Agent Commerce (`Know Your Agent`):** The consumer assistant (`proxidAI`, B2C) and provider company agent (`Apex Facility Services Agent`, B2B) each carry distinct on-chain identities under the **CIS-8004** standard (Concordium Testnet contract `12802,0`) and expose hash-anchored metadata cards (`agent-card.json` and `apex-agent-card.json`).
+2. **Accountable Dual-Agent Commerce (`Know Your Agent`):** Two agents carry distinct on-chain identities under the **CIS-8004** standard (Concordium Testnet contract `12802,0`), each with a hash-anchored metadata card (`agent-card.json` and `apex-agent-card.json`). Token `1421` is `proxidAI`, the consumer-side coordinator. Token `1600` is `Apex Facility Services`, the provider-side coordinator.
+
+   **Both tokens are owned by the same verified testnet account.** The B2B and B2C labels describe the role each agent plays in a transaction, not two separate legal entities. A production deployment would register the company agent under a business identity provider so the split is organisational rather than a label. This is stated plainly here because the five-point verification shows the owner on screen, and a reader should not have to discover the overlap themselves.
 3. **Hyper-local PostGIS Discovery:** Users discover trades by real haversine/PostGIS radius in metres/kilometres (`500m` to `20km`) across Lagos rather than coarse city strings.
 4. **Human-Gated Payments over x402 (`Verify & Pay`):** Every spending action enforces explicit human consent bound to a deterministic SHA-256 request hash, per-transaction/daily spend caps, self-payment prohibition, and stateless HTTP `402` micropayment settlement sponsored by a separate fee payer so end users never buy gas.
 5. **EU AI Act Article 12 & GDPR Article 17 Auditability:** Every consequential action is salted (`record_nonce`), stripped of forbidden PII (`safe_detail`), hashed (`payload_hash`), and anchored on Concordium with `RegisterData`. Anchoring is live: the batch transaction `a122fabc` carried 50 records in one submission. Each batch concatenates the record hashes into one payload, so fifty rows cost one transaction rather than fifty. Off-chain personal records stay erasable without erasing cryptographic integrity.
@@ -34,7 +87,7 @@ Informal local services suffer from two structural trust failures: clients canno
 | --- | --- | --- |
 | **ZK Proof of Personhood** | `@concordium/verification-web-ui` (`initConcordiumModal`) subscribes to live wallet SDK events (`landing`, `scan`, `processing`, `success`, `error`, `close`, `verification-completed`, `verification-failed`, `qr-code-expired`) across 7 tracked states (`not started`, `awaiting wallet`, `proof received`, `verified`, `refused`, `expired`, `failed`), plus Android Chrome Intent / iOS `concordiumwallet://` deep links. | `/profile`, `frontend/src/components/ConcordiumVerifyButton.tsx` |
 | **Domain Binding & Replay Protection** | Verification challenges bind a random single-use `nonce`, expiry TTL (`300s`), and `CONCORDIUM_BOUND_DOMAIN` (`proxid-psi.vercel.app`). | `backend/app/services/concordium/identity_service.py` |
-| **CIS-8004 Dual-Agent Identity** | Live MCP queries (`https://agent-registry-mcp.concordium.com/mcp`) resolve both Consumer (`proxidAI`, token `1421`) and B2B Company (`Apex Facility Services Agent`, token `1600`) identities plus a 5-point verification card (`AgentCardVerification`). | `/agent`, `backend/app/services/concordium/registry_service.py` |
+| **CIS-8004 Dual-Agent Identity** | Live MCP queries resolve both consumer-side (`proxidAI`, token `1421`) and provider-side (`Apex Facility Services`, token `1600`) identities, plus a five-point verification card. Both tokens share one owner, disclosed above. | `/agent`, `backend/app/services/concordium/registry_service.py` |
 | **x402 Sponsored Settlement (3 Roles)** | `@x402/concordium` `2.32.0` + `@x402/core` settle CCD payments with separated Sponsor, Payer, and Recipient Counterparty accounts, plus `payTo` validation preventing self-payment loops. | `x402/src/server.mjs`, `backend/app/services/payment_service.py` |
 | **Unified Verify & Pay Flow** | Single Job Room flow combining ZK verification attribution, canonical `consent_hash`, x402 transfer, and audit record creation. | `/jobs/:jobId/room`, `frontend/src/components/PaymentPanel.tsx` |
 | **EU AI Act Art. 12 / GDPR Art. 17** | Salted SHA-256 `payload_hash` and PII scrubbing (`FORBIDDEN_FIELDS`) in PostgreSQL, wired to Node `/anchor` (`RegisterData`). | `/activity`, `backend/app/services/concordium/audit_service.py` |
