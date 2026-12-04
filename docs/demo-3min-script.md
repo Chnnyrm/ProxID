@@ -51,8 +51,8 @@ Open `/services?demo=1`. Every beat plays automatically (`3:00` total: `0:45` Se
   "For payments, the server returns HTTP 402 terms, locks canonical human consent, and settles natively via `@x402/concordium`."
 - **`2:10 - 2:21` (Sponsored 3-Role TX & Apex Exchange):**
   "On CCDExplorer, three distinct Testnet accounts appear on one transaction: sponsor pays gas, payer sends 1 CCD, and provider receives -- and our Apex agent exchange settles the exact same way."
-- **`2:21 - 2:30` (Protocol-Level Tokens Scope):**
-  "We did not use Protocol-Level Tokens on Testnet; instead we built the workshop spend-cap and deny-by-default allowlist workaround."
+- **`2:21 - 2:30` (Protocol-Level Locks Scope):**
+  "Protocol-Level Locks are DevNet-only, so we built the workshop spend-cap and deny-by-default allowlist workaround."
 
 ### `2.4` Accountability (`2:30 - 2:50`, 20s)
 - **`2:30 - 2:41` (EU AI Act Art. 12 & GDPR Art. 17):**

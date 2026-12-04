@@ -72,7 +72,7 @@ Informal local services suffer from two structural trust failures: clients canno
 
 **ProxID** resolves both without forcing web3 UX on everyday users:
 
-1. **Zero-knowledge human verification (`Verify & Access`):** Service providers and clients prove verified human identity using the Concordium ID mobile wallet. Concordium proofs are unlinkable, so this establishes that a real adult stands behind an account; it does not claim one person cannot hold several accounts via `@concordium/verification-web-ui`. Only a single-use, domain-bound cryptographic challenge and verifier reference are kept; no passport scans, national IDs, or raw biometric documents are ever collected or stored.
+1. **Zero-knowledge human verification (`Verify & Access`):** Service providers and clients prove verified human identity using the Concordium ID mobile wallet (`@concordium/verification-web-ui`). Concordium proofs are unlinkable, so this establishes that a real adult stands behind an account; it does not claim one person cannot hold several accounts via `@concordium/verification-web-ui`. Only a single-use, domain-bound cryptographic challenge and verifier reference are kept; no passport scans, national IDs, or raw biometric documents are ever collected or stored.
 2. **Accountable Dual-Agent Commerce (`Know Your Agent`):** Two agents carry distinct on-chain identities under the **CIS-8004** standard (Concordium Testnet contract `12802,0`), each with a hash-anchored metadata card (`agent-card.json` and `apex-agent-card.json`). Token `1421` is `proxidAI`, the consumer-side coordinator. Token `1600` is `Apex Facility Services`, the provider-side coordinator.
 
    **Both tokens are owned by the same verified testnet account.** The B2B and B2C labels describe the role each agent plays in a transaction, not two separate legal entities. A production deployment would register the company agent under a business identity provider so the split is organisational rather than a label. This is stated plainly here because the five-point verification shows the owner on screen, and a reader should not have to discover the overlap themselves.
@@ -86,7 +86,7 @@ Informal local services suffer from two structural trust failures: clients canno
 
 | Requirement Area | Implementation in ProxID | Verification Surface |
 | --- | --- | --- |
-| **ZK Proof of Personhood** | `@concordium/verification-web-ui` (`initConcordiumModal`) subscribes to live wallet SDK events (`landing`, `scan`, `processing`, `success`, `error`, `close`, `verification-completed`, `verification-failed`, `qr-code-expired`) across 7 tracked states (`not started`, `awaiting wallet`, `proof received`, `verified`, `refused`, `expired`, `failed`), plus Android Chrome Intent / iOS `concordiumwallet://` deep links. | `/profile`, `frontend/src/components/ConcordiumVerifyButton.tsx` |
+| **ZK Human Identity** | `@concordium/verification-web-ui` (`initConcordiumModal`) subscribes to live wallet SDK events (`landing`, `scan`, `processing`, `success`, `error`, `close`, `verification-completed`, `verification-failed`, `qr-code-expired`) across 7 tracked states (`not started`, `awaiting wallet`, `proof received`, `verified`, `refused`, `expired`, `failed`), plus Android Chrome Intent / iOS `concordiumwallet://` deep links. | `/profile`, `frontend/src/components/ConcordiumVerifyButton.tsx` |
 | **Domain Binding & Replay Protection** | Verification challenges bind a random single-use `nonce`, expiry TTL (`300s`), and `CONCORDIUM_BOUND_DOMAIN` (`proxid-psi.vercel.app`). | `backend/app/services/concordium/identity_service.py` |
 | **CIS-8004 Dual-Agent Identity** | Live MCP queries resolve both consumer-side (`proxidAI`, token `1421`) and provider-side (`Apex Facility Services`, token `1600`) identities, plus a five-point verification card. Both tokens share one owner, disclosed above. | `/agent`, `backend/app/services/concordium/registry_service.py` |
 | **x402 Sponsored Settlement (3 Roles)** | `@x402/concordium` `2.32.0` + `@x402/core` settle CCD payments with separated Sponsor, Payer, and Recipient Counterparty accounts, plus `payTo` validation preventing self-payment loops. | `x402/src/server.mjs`, `backend/app/services/payment_service.py` |
@@ -130,8 +130,8 @@ All transactions and CIS-8004 tokens below were queried and verified against `cc
 | **3-Role x402 Settlement (1.000000 CCD to Provider)** | `82e636699870a911cf73826123c78d9664f017a40b0d5a3bce0c65e8f726fa12` | [View on CCDExplorer](https://ccdexplorer.io/testnet/transaction/82e636699870a911cf73826123c78d9664f017a40b0d5a3bce0c65e8f726fa12) |
 | **Job Room Settlement (`Emergency plumbing call-out`)** | `cf44be15d99adc9d8427a2962ec208b4a548e90c432942bbc78e82544730b9ff` | [View on CCDExplorer](https://ccdexplorer.io/testnet/transaction/cf44be15d99adc9d8427a2962ec208b4a548e90c432942bbc78e82544730b9ff) |
 | **Sponsored x402 Transfer (Sponsor + Payer)** | `d01bedd0f347f4d07b5a3954db122786e4019b372cf76494fb68bb394abd5d09` | [View on CCDExplorer](https://ccdexplorer.io/testnet/transaction/d01bedd0f347f4d07b5a3954db122786e4019b372cf76494fb68bb394abd5d09) |
-| Agent card hash re-anchored, token 1421 | `a8c0930ae53c2a8d0ce6168dfc8f854786342bcbfe486beb877cfe5c3f3590f7` |
-| Agent card hash re-anchored, token 1600 | `16787db169c8dd5e88a0710ecb3cbb1006a277e7ae9fb46a9206f474956f978d` |
+| **Agent Card Hash Re-anchored, Token `1421`** | `a8c0930ae53c2a8d0ce6168dfc8f854786342bcbfe486beb877cfe5c3f3590f7` | [View on CCDExplorer](https://ccdexplorer.io/testnet/transaction/a8c0930ae53c2a8d0ce6168dfc8f854786342bcbfe486beb877cfe5c3f3590f7) |
+| **Agent Card Hash Re-anchored, Token `1600`** | `16787db169c8dd5e88a0710ecb3cbb1006a277e7ae9fb46a9206f474956f978d` | [View on CCDExplorer](https://ccdexplorer.io/testnet/transaction/16787db169c8dd5e88a0710ecb3cbb1006a277e7ae9fb46a9206f474956f978d) |
 | **Sponsored x402 Transfer #2** | `69aabcd04aad2d137b499ed614d55b796e60dd845e81a8166692c8dedd5e2479` | [View on CCDExplorer](https://ccdexplorer.io/testnet/transaction/69aabcd04aad2d137b499ed614d55b796e60dd845e81a8166692c8dedd5e2479) |
 | **CIS-8004 Registration (`Apex Facility`, Token `1600`)** | `2385d5b4cc6774b40614d3bee779892c0237b8c78a3219074609921c91c683a0` | [View on CCDExplorer](https://ccdexplorer.io/testnet/transaction/2385d5b4cc6774b40614d3bee779892c0237b8c78a3219074609921c91c683a0) |
 | **Consumer Agent (`proxidAI` Token `1421`, dup `1422`)** | `ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9WYkLHrvgpW1rXAAG9` | [Verify via MCP](https://agent-registry-mcp.concordium.com/v1/verify-agent-card/JyP9WYkLHrvgpW1rXAAG9) / [Dashboard](https://agent-registry.concordium.com/dashboard?network=testnet) |
@@ -196,7 +196,7 @@ listing filters.
 | 0:00 - 0:45 | Setup | A stranger at your door, the map, the agent acting on "my back hurts", and the moment it asks before spending |
 | 0:45 - 1:22 | Identity | Verify & Access SDK, the ZK proof of a real adult, and what is never revealed |
 | 1:22 - 2:00 | Agent identity | CIS-8004 tokens `1421` and `1600`, both cards, the live five-point check, and the MCP registration path |
-| 2:00 - 2:30 | Payments | x402, the three sponsored accounts, and an honest card on Protocol-Level Tokens |
+| 2:00 - 2:30 | Payments | x402, the three sponsored accounts, and an honest card distinguishing Protocol-Level Locks from Protocol-Level Tokens |
 | 2:30 - 2:50 | Accountability | Article 12 anchoring, erasure, and the Agent IDP boundary |
 | 2:50 - 3:00 | Closing | What runs on testnet today |
 
@@ -223,7 +223,7 @@ Every primary marketplace entity supports full Create, Read, Update, and Delete/
 
 | Layer | What Runs on Chain / Testnet | Package, Contract, or Endpoint |
 | --- | --- | --- |
-| **ZK Personhood Modal** | Requests and receives Concordium ID zero-knowledge proof presentation | `@concordium/verification-web-ui` (`0.2.1`), `qrcode` |
+| **ZK Human Identity Modal** | Requests and receives Concordium ID zero-knowledge proof presentation | `@concordium/verification-web-ui` (`0.2.1`), `qrcode` |
 | **Challenge Anchoring & Verification** | Single-use domain-bound challenge (`CONCORDIUM_BOUND_DOMAIN`, TTL `300s`) | `backend/app/services/concordium/identity_service.py` |
 | **CIS-8004 Agent Registry & Registration** | Resolves tokens (`1421`, `1600`), signs & submits `build_register` transactions | Contract `12802,0`, `https://agent-registry-mcp.concordium.com/mcp`, `x402` `POST /register-agent` |
 | **Stateless x402 Payments** | Signed CCD transfer from Payer `4EuB...` to Provider `4nk2...`, fee sponsored by `3LGn...` | `@x402/concordium` `2.32.0`, `@x402/core`, `https://proxid.onrender.com` |
@@ -236,16 +236,23 @@ Every primary marketplace entity supports full Create, Read, Update, and Delete/
 
 What is Testnet-bound, and what replaces it.
 
-**Protocol-Level account locks.** Today the agent spends from an isolated low-balance account
+**Protocol-Level Locks, not Tokens.** These are two different Concordium features and it is easy to
+conflate them. Protocol-Level Locks are the account-level spending constraints, and they are
+DevNet-only today. Protocol-Level Tokens are the stablecoin asset class and they run on Testnet
+now. This project replaces neither: it stands in for Locks with server-side caps, and settles in
+CCD rather than a PLT.
+
+**Protocol-Level Locks.** Today the agent spends from an isolated low-balance account
 (`4EuB...`) with a consent hash and per-payment and daily caps enforced server-side. Concordium's
 protocol-level locks move that guarantee into the account itself, so a cap cannot be bypassed by
 our own code. The consent-hash interface is already the shape a lock expects; the swap is in
 `payment_service.py` and `x402/src/server.mjs`, not in the product surface.
 
-**Payment asset.** Settlements use CCD because Testnet PLT stablecoin availability and allowlists
-were a moving target during the build. Production should settle in a MiCA-regulated stablecoin
-issued as a PLT, so a plumber in Yaba is paid in something that does not move against the naira
-overnight. The x402 facilitator already takes the asset as configuration.
+**Payment asset.** Settlements use CCD. Protocol-Level Tokens work on Testnet, so this is a choice
+rather than a limitation: a PLT stablecoin needs an issuer, and picking one was not the thing to
+spend hackathon time on. Production should settle in a MiCA-regulated stablecoin issued as a PLT,
+so a tradesperson is paid in something stable against the naira. The x402 facilitator already
+takes the asset as configuration.
 
 **Delegated agent identity.** `CONCORDIUM_AGENT_IDP_URL` is DevNet-only, so it is disclosed as a
 gap rather than faked. Once it reaches Testnet the payer account stops being a shared sponsor and
@@ -261,8 +268,7 @@ two real entities rather than one owner with two role labels.
 ## Limitations
 
 1. **Client-Side Spend Isolation Instead of Protocol Account Locks:** Concordium's delegated Agent IDP (`CONCORDIUM_AGENT_IDP_URL`) and protocol-level account lock credentials are currently DevNet-only. On Testnet, `proxidAI` operates with a separate low-balance payer account (`4EuB...`), client-side per-payment (`5000.0`) and daily (`20000.0`) caps, a deny-by-default recipient allowlist (`AGENT_RECIPIENT_ALLOWLIST`), and server-enforced self-payment rejection rather than on-chain smart-account spending locks.
-2. **CIS-8004 Agent Card Metadata Hash (resolved 4 December):** Both tokens were minted with `metadata_hash` digests that did not match the bytes the card URLs served, so the five-point verification failed on the hash comparison (`proxidAI` `1421`: `abe25d51...` on chain against `3a8e94cc...` served; `Apex` `1600`: `9e59571c...` against `89ed2200...`). This is corrected now. The registry's MCP service exposes `GET /v1/build-set-agent-uri/{badge}`, which builds a sign-ready `setAgentURI` payload; `POST /set-agent-uri` on the facilitator hashes the bytes the URL actually returns, asks the MCP for the payload, and submits it as the sponsor account, which owns both tokens. Transactions `a8c0930a` (1421) and `16787db1` (1600) are on chain, and both agents now pass 5/5. The verifier still works if it ever fails again by setting `tamper=true`.
-3. **Audit Anchoring & Facilitator Wiring (`X402_FACILITATOR_URL`):** `POST /api/v1/audit/anchor-pending` delegates `RegisterData` anchoring to the Node x402 service configured via `X402_FACILITATOR_URL` (for example `https://proxid.onrender.com`). When `X402_FACILITATOR_URL` is unset, `anchor_pending` raises `NotConfiguredError` (HTTP `503` with `reason`) rather than returning silent `anchored: 0`. Once configured in production, `60` anchored records were observed in live PostgreSQL (including `batch_reference: a122fabcd007af64b270c8edc66acb87a2a47ac218e788a33a4cab7331e2e6bf`). Additionally, when no external LLM key is attached to the deployment, `proxidAI` runs deterministic routing rules and flags `Model is not connected; answering via deterministic fallback rules` in the conversation thread.
+2. **Audit Anchoring & Facilitator Wiring (`X402_FACILITATOR_URL`):** `POST /api/v1/audit/anchor-pending` delegates `RegisterData` anchoring to the Node x402 service configured via `X402_FACILITATOR_URL` (for example `https://proxid.onrender.com`). When `X402_FACILITATOR_URL` is unset, `anchor_pending` raises `NotConfiguredError` (HTTP `503` with `reason`) rather than returning silent `anchored: 0`. Once configured in production, `60` anchored records were observed in live PostgreSQL (including `batch_reference: a122fabcd007af64b270c8edc66acb87a2a47ac218e788a33a4cab7331e2e6bf`). Additionally, when no external LLM key is attached to the deployment, `proxidAI` runs deterministic routing rules and flags `Model is not connected; answering via deterministic fallback rules` in the conversation thread.
 
 ---
 
