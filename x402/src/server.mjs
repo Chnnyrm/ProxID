@@ -395,6 +395,99 @@ const routes = {
    * network='testnet' and sender=X402_SPONSOR_ADDRESS, signs and submits the CIS-8004
    * Update transaction, waits for finalization, and queries the assigned token id.
    */
+  /**
+   * POST /set-agent-uri
+   *
+   * Re-anchors an existing CIS-8004 token to the card we actually serve.
+   *
+   * The registry stores a metadata_hash at mint time. If the card file later changes, or was
+   * minted from different bytes than the deployed URL returns, the on-chain hash stops matching
+   * and the five-point verification fails on the hash comparison. This computes the hash of the
+   * bytes currently behind the URL and submits setAgentURI, which is the only path the contract
+   * offers for correcting a stored hash.
+   *
+   * Body: { badge | tokenId, agentUri?, metadataHashHex? }
+   */
+  'POST /set-agent-uri': async (req, res) => {
+    let body = {}
+    try {
+      body = await readJson(req)
+    } catch (error) {
+      if (error.message !== 'empty request body') {
+        return send(res, 400, { error: error.message })
+      }
+    }
+
+    const badge = String(body?.badge || body?.agentId || '').trim()
+    const tokenId = body?.tokenId != null ? String(body.tokenId).trim() : ''
+    if (!badge && !tokenId) return send(res, 400, { error: 'provide badge or tokenId' })
+
+    const agentUri = String(body?.agentUri || body?.agent_uri || DEFAULT_APEX_CARD_URL).trim()
+    if (!/^https?:\/\//.test(agentUri)) {
+      return send(res, 400, { error: 'invalid agentUri: expected http(s) URL' })
+    }
+    if (!SPONSOR_ADDRESS || !SPONSOR_PRIVATE_KEY) {
+      return send(res, 503, { error: 'missing sponsor credentials' })
+    }
+
+    let metadataHashHex = typeof body?.metadataHashHex === 'string' ? body.metadataHashHex.trim() : ''
+    if (!/^[0-9a-fA-F]{64}$/.test(metadataHashHex)) {
+      try {
+        const cardRes = await fetch(agentUri)
+        if (!cardRes.ok) {
+          return send(res, 400, { error: `failed to fetch card URL (${cardRes.status})` })
+        }
+        const bytes = Buffer.from(await cardRes.arrayBuffer())
+        metadataHashHex = crypto.createHash('sha256').update(bytes).digest('hex')
+      } catch (error) {
+        return send(res, 400, { error: `failed to read card bytes: ${error?.message || String(error)}` })
+      }
+    }
+
+    let built
+    try {
+      const query = new URLSearchParams({
+        metadata_hash_hex: metadataHashHex,
+        agent_uri: agentUri,
+        sender: SPONSOR_ADDRESS,
+      })
+      const mcpRes = await fetch(
+        `https://agent-registry-mcp.concordium.com/v1/build-set-agent-uri/${encodeURIComponent(badge || tokenId)}?${query.toString()}`,
+        { headers: { accept: 'application/json' } }
+      )
+      if (!mcpRes.ok) return send(res, 502, { error: `MCP build-set-agent-uri failed (${mcpRes.status})` })
+      built = await mcpRes.json()
+    } catch (error) {
+      return send(res, 502, { error: `MCP build-set-agent-uri failed: ${error?.message || String(error)}` })
+    }
+
+    try {
+      const updatePayload = {
+        amount: CcdAmount.zero(),
+        address: ContractAddress.create(
+          BigInt(built.contract_address.index),
+          BigInt(built.contract_address.subindex ?? 0)
+        ),
+        receiveName: ReceiveName.fromString(built.receive_name),
+        message: Parameter.fromHexString(built.parameter_hex),
+        maxContractExecutionEnergy: Energy.create(BigInt(built.suggested_energy || 30000)),
+      }
+      const submitted = await signAndSubmitSponsorTx(AccountTransactionType.Update, updatePayload, true)
+      return send(res, 200, {
+        ok: true,
+        action: 'setAgentURI',
+        agentUri,
+        metadataHashHex,
+        txHash: submitted.txHashStr,
+        explorerUrl: `https://ccdexplorer.io/testnet/transaction/${submitted.txHashStr}`,
+      })
+    } catch (error) {
+      const safe = error?.message?.replace(/[0-9a-fA-F]{64}/g, '[REDACTED]') || String(error)
+      return send(res, 500, { error: `setAgentURI failed: ${safe}` })
+    }
+  },
+
+
   'POST /register-agent': async (req, res) => {
     let body = {}
     try {
