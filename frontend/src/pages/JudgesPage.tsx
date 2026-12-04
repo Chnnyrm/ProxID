@@ -28,6 +28,72 @@ const CHAPTERS: { at: number; label: string }[] = [
   { at: 173, label: 'What is live on testnet today' },
 ]
 
+const EVIDENCE: { src: string; alt: string; title: string; note: string; href?: string; tag?: string }[] = [
+  {
+    src: '/tour-evidence/16-registry-dashboard.png',
+    alt: 'Concordium agent registry dashboard listing three agents under one owner',
+    title: 'The registry, their page',
+    note: 'Concordium\'s own dashboard, contract 12802,0. Token 1421, 1600 and a duplicate 1422, all under one owner.',
+    href: 'https://agent-registry.concordium.com/dashboard?network=testnet',
+    tag: 'independent',
+  },
+  {
+    src: '/tour-evidence/17-registry-apex.png',
+    alt: 'Agent 1600 detail page showing the metadata hash and owner',
+    title: 'Token 1600 on chain',
+    note: 'Owner, metadata hash and card URL as the registry stores them. The hash here is the corrected one.',
+    href: 'https://agent-registry.concordium.com/dashboard?network=testnet',
+    tag: 'independent',
+  },
+  {
+    src: '/tour-evidence/05-agent-identity.png',
+    alt: 'Five point agent card verification running inside the app',
+    title: 'Five-point check, in the app',
+    note: 'Registry address, status, card URL, hash match, owner. It runs live and goes red if any one fails.',
+    href: LIVE + '/agent',
+    tag: 'live',
+  },
+  {
+    src: '/tour-evidence/06-verification.png',
+    alt: 'Concordium Verify and Access modal with zero knowledge proof states',
+    title: 'Identity, proven in zero knowledge',
+    note: 'The Verify and Access SDK. A real adult, over eighteen, with no name, birth date or address revealed.',
+    href: LIVE + '/profile',
+    tag: 'live',
+  },
+  {
+    src: '/tour-evidence/09-explorer.png',
+    alt: 'CCDExplorer transaction showing a sponsored Concordium transfer',
+    title: 'Settlement on CCDExplorer',
+    note: 'Three accounts on one transaction: sponsor pays the fee, payer sends, provider receives.',
+    href: 'https://ccdexplorer.io/testnet/transaction/d01bedd0f347f4d07b5a3954db122786e4019b372cf76494fb68bb394abd5d09',
+    tag: 'on chain',
+  },
+  {
+    src: '/tour-evidence/08-activity.png',
+    alt: 'Audit trail showing salted records and anchoring status',
+    title: 'Article 12 audit trail',
+    note: 'Records stay off chain with a random salt. Only the hash is anchored, so erasure still works.',
+    href: LIVE + '/activity',
+    tag: 'live',
+  },
+  {
+    src: '/tour-evidence/13-notification.png',
+    alt: 'Rich push notification with Apply, Dismiss and an inline reply field',
+    title: 'It acts outside the app',
+    note: 'Apply and inline reply run inside the service worker, so the tab never opens.',
+    tag: 'live',
+  },
+  {
+    src: '/tour-evidence/07-payment.png',
+    alt: 'Job room payment panel showing x402 settlement',
+    title: 'x402, in a job room',
+    note: 'A request that asks to be paid before it answers, with the consent step before anything moves.',
+    href: LIVE + '/jobs',
+    tag: 'live',
+  },
+]
+
 const PROOF: { label: string; hash: string; what: string }[] = [
   {
     label: 'Sponsored settlement',
@@ -135,6 +201,21 @@ export function JudgesPage() {
           tradespeople. The agent can move money, which raises the question of who is behind it.
           Everything here answers that on Concordium testnet.
         </p>
+        <div className="flex items-center gap-4 pt-2">
+          <div className="flex items-center gap-2">
+            <img src="/brands/concordium.svg" alt="" className="h-7 w-7" />
+            <span className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+              Built on Concordium
+            </span>
+          </div>
+          <span className="h-4 w-px bg-line" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            <img src="/brands/concordium-small.svg" alt="" className="h-5 w-5 opacity-70" />
+            <span className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+              CIS-8004 registry
+            </span>
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2 pt-1">
           {['CIS-8004 12802,0', 'x402 payments', 'Zero-knowledge identity', 'Article 12 anchoring'].map((t) => (
             <span key={t} className="rounded-full border border-line px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-ink-muted">
@@ -276,6 +357,40 @@ export function JudgesPage() {
               <p className="text-xs text-ink-muted mt-1">{p.what}</p>
               <p className="font-mono text-[10px] text-ink-muted mt-1 break-all">{p.hash}</p>
             </a>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-end justify-between gap-3">
+          <h2 className="font-display text-2xl text-ink">What the evidence looks like</h2>
+          <img src="/brands/concordium-with-letters.svg" alt="Concordium" className="h-6 opacity-70" />
+        </div>
+        <p className="text-sm text-ink-muted max-w-2xl">
+          Captured from the running app and from Concordium's own services. The registry pages are
+          theirs, not ours, which is why they are here.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {EVIDENCE.map((e) => (
+            <figure key={e.src} className="rounded-2xl border border-line bg-surface overflow-hidden">
+              <img src={e.src} alt={e.alt} className="w-full border-b border-line" loading="lazy" />
+              <figcaption className="p-3 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink">{e.title}</span>
+                  {e.href && (
+                    <a href={e.href} target="_blank" rel="noreferrer" className="shrink-0 text-ink-muted hover:text-pink" aria-label={`Open ${e.title}`}>
+                      <ExternalLink size={13} />
+                    </a>
+                  )}
+                </div>
+                <p className="text-xs text-ink-muted leading-relaxed">{e.note}</p>
+                {e.tag && (
+                  <span className="inline-block rounded-full border border-line px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                    {e.tag}
+                  </span>
+                )}
+              </figcaption>
+            </figure>
           ))}
         </div>
       </section>
