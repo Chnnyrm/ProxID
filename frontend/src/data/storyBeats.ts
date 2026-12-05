@@ -284,7 +284,7 @@ export const STORY_BEATS: StoryBeat[] = [
         evidence: {
           sectionLabel: '2.1 IDENTITY // ZERO-KNOWLEDGE PROOFS',
           headline: 'PROVEN IN ZK VS NEVER REVEALED',
-          summary: 'Proves unique human and age 18+ while keeping 0 bytes of personal data.',
+          summary: 'Proves a real adult and age 18+ while keeping 0 bytes of personal data.',
           illustrationComponent: Scene7ZeroKnowledgeIdentity,
           images: [],
           comparison: {

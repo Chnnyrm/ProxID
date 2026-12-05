@@ -33,7 +33,7 @@
 |---|---|
 | **Live app** | [proxid-psi.vercel.app](https://proxid-psi.vercel.app) |
 | **Judge guide, one page** | [proxid-psi.vercel.app/judges](https://proxid-psi.vercel.app/judges) |
-| **Three minutes, narrated** | [https://youtu.be/WTbjQAf8WUU](https://youtu.be/WTbjQAf8WUU) |
+| **Three minutes, narrated** | [youtu.be/WTbjQAf8WUU](https://youtu.be/WTbjQAf8WUU) |
 | **Guided tour** | [proxid-psi.vercel.app/services?demo=1](https://proxid-psi.vercel.app/services?demo=1), hands-free, no clicks |
 | **Judge account** | Sign in, then **Continue as demo**. `@ada`, Yaba, Lagos, already onboarded |
 | **Consumer agent** | [token 1421 card](https://proxid-psi.vercel.app/agent-card.json) |
@@ -262,8 +262,8 @@ becomes a per-user delegated credential.
 moves them to a managed signer so no key material is readable by the application process.
 
 **Business identities.** Both agent tokens are owned by one verified testnet account. Production
-registers the company agent under a business identity provider so the B2B and B2C split reflects
-two real entities rather than one owner with two role labels.
+registers the company agent under a business identity provider, so the two roles become two
+entities rather than one owner with two labels.
 
 ## Limitations
 

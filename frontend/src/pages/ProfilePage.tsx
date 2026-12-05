@@ -724,7 +724,7 @@ export function ProfilePage() {
               <span>How Concordium Verification Works</span>
             </div>
             <ul className="space-y-1.5 list-disc list-inside leading-relaxed text-[11px]">
-              <li><strong className="text-ink">What it asks for:</strong> Zero-knowledge proof of unique human personhood from your Concordium ID wallet.</li>
+              <li><strong className="text-ink">What it asks for:</strong> Zero-knowledge proof that a real adult stands behind this account, from your Concordium ID wallet.</li>
               <li><strong className="text-ink">Why:</strong> Proves you are a real human provider to clients without revealing personal identity or documents.</li>
               <li><strong className="text-ink">What happens next:</strong> An on-chain verification badge is attached to your account and shown on your cards and public profile.</li>
               <li><strong className="text-ink">Cryptographic Verification:</strong> Zero-knowledge presentation request verified against Concordium blockchain.</li>

@@ -41,7 +41,7 @@ const TOUR_STEPS: TourStep[] = [
     target: '[data-tour="tour-verified-badge"]',
     title: 'VERIFIED HUMAN',
     story: 'She is not sure who to trust.',
-    lesson: 'The Concordium verified badge proves unique human personhood without revealing private data.',
+    lesson: 'The Concordium verified badge proves a real adult stands behind the account, without revealing private data.',
   },
   {
     route: '/agent',
